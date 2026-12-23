@@ -401,7 +401,7 @@ func (h bookingHandler) move(c echo.Context) error {
 // moveOne godoc
 //
 //	@Summary     Ask for a new hour
-//	@Description Client only. A request moves at once. A confirmed session keeps its hour until the trainer answers, and pending_move holds the new one until expires_at. 409 is move_late, move_waiting, cannot_move or hour_booked.
+//	@Description Client only. A request moves at once. A confirmed session keeps its hour until the trainer answers, and pending_move holds the new one until expires_at. The client can ask until the start. While asked_in_time is true, a cancel is free. 409 is move_waiting, cannot_move or hour_booked.
 //	@Tags        Sessions
 //	@Accept      json
 //	@Produce     json
@@ -587,11 +587,12 @@ func bookingJSON(booking port.Booking) map[string]any {
 	if !booking.ComingAt.IsZero() {
 		coming = booking.ComingAt.UTC().Format(time.RFC3339)
 	}
-	var move map[string]string
+	var move map[string]any
 	if booking.Move != nil {
-		move = map[string]string{
+		move = map[string]any{
 			"starts_at": booking.Move.StartsAt.UTC().Format(time.RFC3339), "ends_at": booking.Move.EndsAt.UTC().Format(time.RFC3339),
-			"expires_at": booking.Move.ExpiresAt.UTC().Format(time.RFC3339),
+			"expires_at":    booking.Move.ExpiresAt.UTC().Format(time.RFC3339),
+			"asked_in_time": booking.AskedInTime(),
 		}
 	}
 	return map[string]any{

@@ -379,7 +379,7 @@ func (s *Store) AskMove(_ context.Context, centerID, bookingID string, start, en
 		case s.waiting(*booking) != nil:
 			return schedule.ErrMoveWaiting
 		}
-		booking.Move = &port.PendingMove{StartsAt: start, EndsAt: end, ExpiresAt: expires}
+		booking.Move = &port.PendingMove{StartsAt: start, EndsAt: end, ExpiresAt: expires, AskedAt: s.now()}
 		return nil
 	})
 }

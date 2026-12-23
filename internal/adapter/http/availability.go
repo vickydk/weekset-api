@@ -215,7 +215,6 @@ var conflicts = []struct {
 	{schedule.ErrNotConfirmed, "not_confirmed"},
 	{schedule.ErrCannotCancel, "cannot_cancel"},
 	{schedule.ErrCannotMove, "cannot_move"},
-	{schedule.ErrMoveLate, "move_late"},
 	{schedule.ErrMoveWaiting, "move_waiting"},
 	{schedule.ErrMoveClosed, "move_closed"},
 	{schedule.ErrStarted, "session_started"},

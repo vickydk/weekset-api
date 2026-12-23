@@ -35,7 +35,7 @@ func TestComingIsTheClientsAnswerAndAMoveClearsIt(t *testing.T) {
 	assert.False(t, asked.ComingAt.IsZero())
 	require.NotNil(t, asked.Move)
 	assert.True(t, asked.Move.StartsAt.Equal(next))
-	assert.True(t, asked.Move.ExpiresAt.Equal(jakarta(2026, time.November, 22, 19, 0)), "the old session's cut-off")
+	assert.True(t, asked.Move.ExpiresAt.Equal(jakarta(2026, time.November, 23, 7, 0)), "the start of the old session")
 	assert.Equal(t, 1, notices(t, store, "alex", "move_requested"))
 
 	moved, err := svc.ConfirmMove(ctx, "alex", "one", inCenter)
@@ -47,7 +47,7 @@ func TestComingIsTheClientsAnswerAndAMoveClearsIt(t *testing.T) {
 	assert.Equal(t, 1, notices(t, store, "maya", "move_confirmed"))
 }
 
-func TestAMoveNeedsAnOpenHourBeforeTheCutoff(t *testing.T) {
+func TestAMoveNeedsAnOpenHourBeforeTheStart(t *testing.T) {
 	ctx := context.Background()
 	svc, store := jakartaWeek(t)
 	booked(t, store, "one", jakarta(2026, time.November, 23, 7, 0))
@@ -62,9 +62,6 @@ func TestAMoveNeedsAnOpenHourBeforeTheCutoff(t *testing.T) {
 	assert.ErrorAs(t, move(24, 9), &access, "the trainer is not open at 09:00")
 	assert.ErrorAs(t, move(19, 7), &access, "the past")
 
-	at(svc, jakarta(2026, time.November, 22, 20, 0))
-	assert.ErrorIs(t, move(25, 7), schedule.ErrMoveLate)
-	assert.Equal(t, "confirmed", statusOf(t, store, "one"))
 	at(svc, jakarta(2026, time.November, 23, 7, 30))
 	assert.ErrorIs(t, move(25, 7), schedule.ErrCannotMove)
 	_, err := svc.Coming(ctx, "maya", "one", inCenter)

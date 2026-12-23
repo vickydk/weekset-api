@@ -29,7 +29,6 @@ var (
 	ErrNotConfirmed  = errors.New("session is not confirmed")
 	ErrCannotCancel  = errors.New("session cannot be cancelled")
 	ErrCannotMove    = errors.New("session cannot be moved")
-	ErrMoveLate      = errors.New("it is too late to move this session")
 	ErrStarted       = errors.New("session has already started")
 	ErrLogExists     = errors.New("log already exists")
 	ErrLogChanged    = errors.New("log has changed")

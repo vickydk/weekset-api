@@ -264,7 +264,7 @@ const bookingColumns = `b.id::text, b.fitness_center_id::text, b.branch_id::text
 		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session, b.client_confirmed_at,
 		       COALESCE(b.cancelled_by <> b.client_user_id, false),
 		       b.cancel_cutoff_hours, b.late_cancel_counts, b.no_show_counts,
-		       mv.starts_at, mv.ends_at, mv.expires_at,
+		       mv.starts_at, mv.ends_at, mv.expires_at, mv.created_at,
 		       COALESCE(b.cover_for::text, ''), COALESCE(own.display_name, ''), b.cover_consent
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
@@ -274,12 +274,12 @@ const bookingColumns = `b.id::text, b.fitness_center_id::text, b.branch_id::text
 
 func scanBooking(row pgx.Row) (port.Booking, error) {
 	var booking port.Booking
-	var coming, moveStart, moveEnd, moveExpires *time.Time
+	var coming, moveStart, moveEnd, moveExpires, moveAsked *time.Time
 	err := row.Scan(&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID,
 		&booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status,
 		&booking.HasLog, &booking.Counts, &coming, &booking.ByTrainer,
 		&booking.Rule.CutoffHours, &booking.Rule.LateCancelCounts, &booking.Rule.NoShowCounts,
-		&moveStart, &moveEnd, &moveExpires, &booking.CoverFor, &booking.CoverForName, &booking.Consent)
+		&moveStart, &moveEnd, &moveExpires, &moveAsked, &booking.CoverFor, &booking.CoverForName, &booking.Consent)
 	if err != nil {
 		return port.Booking{}, err
 	}
@@ -287,7 +287,7 @@ func scanBooking(row pgx.Row) (port.Booking, error) {
 		booking.ComingAt = *coming
 	}
 	if moveStart != nil {
-		booking.Move = &port.PendingMove{StartsAt: *moveStart, EndsAt: *moveEnd, ExpiresAt: *moveExpires}
+		booking.Move = &port.PendingMove{StartsAt: *moveStart, EndsAt: *moveEnd, ExpiresAt: *moveExpires, AskedAt: *moveAsked}
 	}
 	return booking, nil
 }

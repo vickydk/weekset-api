@@ -2052,7 +2052,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Client only. A request moves at once. A confirmed session keeps its hour until the trainer answers, and pending_move holds the new one until expires_at. 409 is move_late, move_waiting, cannot_move or hour_booked.",
+                "description": "Client only. A request moves at once. A confirmed session keeps its hour until the trainer answers, and pending_move holds the new one until expires_at. The client can ask until the start. While asked_in_time is true, a cancel is free. 409 is move_waiting, cannot_move or hour_booked.",
                 "consumes": [
                     "application/json"
                 ],

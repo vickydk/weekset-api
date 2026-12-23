@@ -41,18 +41,14 @@ func (s *Service) MoveOne(ctx context.Context, userID, bookingID string, start, 
 }
 
 // move changes a session that still waits for its first answer at once. For a
-// confirmed session it asks the trainer, and the old hour stays booked. After
-// the cut-off a move would be a way around a late cancel, so it is refused.
+// confirmed session it asks the trainer, and the old hour stays booked. The
+// client can ask until the start, because the trainer decides.
 func (s *Service) move(ctx context.Context, scope membership.Scope, booking port.Booking, start, end time.Time) error {
 	if !end.After(start) || !start.After(s.now()) {
 		return invalid("check the hours")
 	}
-	outcome, err := booking.Rule.Cancel(schedule.Status(booking.Status), false, booking.StartsAt, s.now())
-	if err != nil {
+	if _, err := booking.Rule.Cancel(schedule.Status(booking.Status), false, booking.StartsAt, s.now()); err != nil {
 		return schedule.ErrCannotMove
-	}
-	if outcome.Status == schedule.StatusLateCancelled {
-		return schedule.ErrMoveLate
 	}
 	if booking.CoverFor != "" {
 		return schedule.ErrCannotMove
@@ -80,13 +76,10 @@ func (s *Service) move(ctx context.Context, scope membership.Scope, booking port
 	if !matched {
 		return invalid("check the hours")
 	}
-	deadline := booking.Rule.MoveDeadline(booking.StartsAt, start)
 	asks := booking.Status == string(schedule.StatusConfirmed)
-	if asks && !deadline.After(s.now()) {
-		return schedule.ErrMoveLate
-	}
 	return s.Schedule.Atomic(ctx, func(ctx context.Context) error {
 		if asks {
+			deadline := schedule.MoveDeadline(booking.StartsAt, start)
 			err := s.Schedule.AskMove(ctx, scope.FitnessCenterID, booking.ID, start.UTC(), end.UTC(), deadline.UTC())
 			if err != nil {
 				return refuse(err, schedule.ErrCannotMove)

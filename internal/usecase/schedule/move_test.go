@@ -70,11 +70,11 @@ func TestEveryNoFreesTheNewHour(t *testing.T) {
 	}
 }
 
-func TestAMoveEndsAtTheCutoffAndTheOldSessionStays(t *testing.T) {
+func TestAMoveEndsAtTheStartAndTheOldSessionStays(t *testing.T) {
 	ctx := context.Background()
 	svc, store := waitingMove(t)
 	open(t, svc, 6)
-	at(svc, jakarta(2026, time.November, 22, 19, 0))
+	at(svc, oldHour)
 	_, err := svc.ConfirmMove(ctx, "alex", "one", inCenter)
 	assert.ErrorIs(t, err, schedule.ErrMoveClosed, "exactly at the deadline is too late")
 	_, err = svc.Request(ctx, "sam", newHour, newHour.Add(time.Hour), inCenter)
@@ -95,6 +95,60 @@ func TestAnEarlierNewHourIsTheDeadline(t *testing.T) {
 	asked, err := svc.MoveOne(ctx, "maya", "one", sooner, sooner.Add(time.Hour), inCenter)
 	require.NoError(t, err)
 	assert.True(t, asked.Move.ExpiresAt.Equal(sooner))
+}
+
+func TestAskingInTimeKeepsACancelFreeUntilTheAnswer(t *testing.T) {
+	ctx := context.Background()
+	svc, store := waitingMove(t)
+	open(t, svc, 6)
+	at(svc, oldHour.Add(-time.Hour))
+	preview, err := svc.PreviewCancel(ctx, "maya", "one", inCenter)
+	require.NoError(t, err)
+	assert.False(t, preview.Late)
+	assert.False(t, preview.Counts)
+
+	_, err = svc.DeclineMove(ctx, "alex", "one", inCenter)
+	require.NoError(t, err)
+	preview, err = svc.PreviewCancel(ctx, "maya", "one", inCenter)
+	require.NoError(t, err)
+	assert.True(t, preview.Counts, "after a no the normal rule applies")
+
+	svc, store = waitingMove(t)
+	open(t, svc, 6)
+	at(svc, oldHour.Add(-time.Hour))
+	_, err = svc.Decide(ctx, "maya", "one", "cancelled", inCenter)
+	require.NoError(t, err)
+	assert.Equal(t, "cancelled", statusOf(t, store, "one"))
+	assert.Equal(t, 6, left(t, svc))
+}
+
+func TestALateRequestIsTheTrainersChoice(t *testing.T) {
+	ctx := context.Background()
+	late := func() (*Service, *memory.Store) {
+		svc, store := jakartaWeek(t)
+		booked(t, store, "one", oldHour)
+		open(t, svc, 6)
+		at(svc, oldHour.Add(-10*time.Hour))
+		asked, err := svc.MoveOne(ctx, "maya", "one", newHour, newHour.Add(time.Hour), inCenter)
+		require.NoError(t, err)
+		assert.False(t, asked.AskedInTime())
+		return svc, store
+	}
+
+	svc, _ := late()
+	moved, err := svc.ConfirmMove(ctx, "alex", "one", inCenter)
+	require.NoError(t, err)
+	assert.True(t, moved.StartsAt.Equal(newHour))
+	assert.Equal(t, 6, left(t, svc), "a yes uses no session")
+	preview, err := svc.PreviewCancel(ctx, "maya", "one", inCenter)
+	require.NoError(t, err)
+	assert.False(t, preview.Late, "the cut-off follows the new hour")
+
+	svc, store := late()
+	_, err = svc.Decide(ctx, "maya", "one", "cancelled", inCenter)
+	require.NoError(t, err)
+	assert.Equal(t, "late_cancelled", statusOf(t, store, "one"), "asking late does not make a cancel free")
+	assert.Equal(t, 5, left(t, svc))
 }
 
 func TestOnlyTheTwoPeopleAnswerAMove(t *testing.T) {

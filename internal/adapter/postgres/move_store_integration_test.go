@@ -29,6 +29,10 @@ func TestAWaitingMoveHoldsTheNewHourUntilItEnds(t *testing.T) {
 	held, err := store.ListHeld(ctx, testCenter, testTrainer, start, next.Add(time.Hour))
 	require.NoError(t, err)
 	assert.Len(t, held, 2)
+	waiting, err := store.FindBooking(ctx, testCenter, id)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), waiting.Move.AskedAt, time.Minute)
+	assert.True(t, waiting.AskedInTime())
 
 	require.NoError(t, store.ConfirmMove(ctx, testCenter, id))
 	got, err := store.FindBooking(ctx, testCenter, id)

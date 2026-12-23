@@ -97,10 +97,11 @@ func (s *Service) Waive(ctx context.Context, userID, bookingID string, headers m
 }
 
 // cancelOutcome is what a cancel becomes now. A client who does not want the
-// cover trainer cancels until the start without using a session.
+// cover trainer, or whose request to move was in time and still waits, cancels
+// until the start without using a session.
 func (s *Service) cancelOutcome(scope membership.Scope, booking port.Booking) (schedule.Outcome, error) {
 	outcome, err := booking.Rule.Cancel(schedule.Status(booking.Status), scope.Role == membership.RoleTrainer, booking.StartsAt, s.now())
-	if err == nil && booking.CoverFor != "" {
+	if err == nil && (booking.CoverFor != "" || booking.AskedInTime()) {
 		return schedule.Outcome{Status: schedule.StatusCancelled}, nil
 	}
 	return outcome, err

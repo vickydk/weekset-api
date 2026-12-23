@@ -172,6 +172,13 @@ type PendingMove struct {
 	StartsAt  time.Time
 	EndsAt    time.Time
 	ExpiresAt time.Time
+	AskedAt   time.Time
+}
+
+// AskedInTime reports whether a move waits that the client asked for before the
+// cut-off. Until the trainer answers it, a cancel by the client is free.
+func (b Booking) AskedInTime() bool {
+	return b.Move != nil && !b.Move.AskedAt.After(b.Rule.Cutoff(b.StartsAt))
 }
 
 // Series is a fixed weekly pattern.
