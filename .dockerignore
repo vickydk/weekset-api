@@ -6,3 +6,4 @@ bin
 tmp
 coverage.out
 coverage.html
+secrets
