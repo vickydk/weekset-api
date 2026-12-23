@@ -55,13 +55,16 @@ func main() {
 			Issuer: token.Issuer{Secret: []byte(secret), TTL: 15 * time.Minute},
 		}
 		httpadapter.MountAuth(router, authSvc)
-		peopleSvc := &peopleuc.Service{Centers: store, Users: store}
-		httpadapter.MountCenter(router, &centeruc.Service{
-			Centers: store,
-			Users:   store,
-			Auth:    authSvc,
-			Hasher:  password.Default(),
-		}, peopleSvc, authSvc)
+		peopleSvc := &peopleuc.Service{Centers: store, Users: store, Workspaces: store}
+		centerSvc := &centeruc.Service{
+			Centers:    store,
+			Workspaces: store,
+			Users:      store,
+			Auth:       authSvc,
+			Hasher:     password.Default(),
+		}
+		httpadapter.MountCenter(router, centerSvc, peopleSvc, authSvc)
+		httpadapter.MountWorkspaces(router, centerSvc, peopleSvc, authSvc, os.Getenv("INVITE_LINK_URL"))
 		httpadapter.MountPeople(router, peopleSvc, authSvc)
 		httpadapter.MountHome(router, &homeuc.Service{Centers: store, Users: store, Schedule: store}, authSvc)
 		scheduleSvc := &scheduleuc.Service{Schedule: store, Users: store, Balance: store, Training: store}

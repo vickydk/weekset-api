@@ -134,18 +134,11 @@ func (s *Service) Move(ctx context.Context, userID, seriesID, occurrence string,
 	if err != nil {
 		return err
 	}
-	if !end.After(start) {
-		return &membership.AccessError{Code: membership.CodeValidation, Message: "check the hours"}
-	}
 	target, err := s.occurrence(ctx, scope.FitnessCenterID, seriesID, occurrence)
 	if err != nil {
 		return err
 	}
-	if err := s.Schedule.MoveBooking(ctx, scope.FitnessCenterID, target.ID, start.UTC(), end.UTC()); err != nil {
-		return refuse(err, schedule.ErrCannotMove)
-	}
-	s.tellOther(ctx, scope, target, "moved")
-	return nil
+	return s.move(ctx, scope, target, start, end)
 }
 
 // occurrence finds the booking of a fixed week on one date. The date is the

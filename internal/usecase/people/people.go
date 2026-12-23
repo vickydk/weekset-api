@@ -26,9 +26,10 @@ var ErrNotWaitingClient = errors.New("account is not waiting as a client")
 
 // Service invites people and keeps the roster.
 type Service struct {
-	Centers port.CenterStore
-	Users   port.UserRepository
-	Now     func() time.Time
+	Centers    port.CenterStore
+	Workspaces port.WorkspaceStore
+	Users      port.UserRepository
+	Now        func() time.Time
 }
 
 // Page is the roster and the codes that have not been accepted.

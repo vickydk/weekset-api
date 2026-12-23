@@ -312,6 +312,22 @@ func (s *Store) SeriesBookings(_ context.Context, centerID, seriesID string) ([]
 	return out, nil
 }
 
+func (s *Store) SetComing(_ context.Context, centerID, bookingID string, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.bookingAt(centerID, bookingID)
+	if i < 0 {
+		return user.ErrNotFound
+	}
+	if s.bookings[i].Status != string(schedule.StatusConfirmed) {
+		return schedule.ErrStatusChanged
+	}
+	if s.bookings[i].ComingAt.IsZero() {
+		s.bookings[i].ComingAt = at
+	}
+	return nil
+}
+
 func (s *Store) MoveBooking(_ context.Context, centerID, bookingID string, start, end time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -341,6 +357,8 @@ func (s *Store) MoveBooking(_ context.Context, centerID, bookingID string, start
 		s.held = kept
 		booking.StartsAt = start
 		booking.EndsAt = end
+		booking.Status = string(schedule.StatusRequested)
+		booking.ComingAt = time.Time{}
 		s.bookings[i] = booking
 		return nil
 	}

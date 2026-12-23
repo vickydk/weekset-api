@@ -208,7 +208,7 @@ func writeCenterError(c echo.Context, err error) error {
 	case err.Error() == "manager already belongs to a center" || err.Error() == "account is not waiting as a manager" ||
 		errors.Is(err, membership.ErrTrainerHasBranch) || errors.Is(err, membership.ErrAlreadyInCenter) ||
 		errors.Is(err, membership.ErrManagerHasCenter) || errors.Is(err, peopleuc.ErrNotWaitingTrainer) ||
-		errors.Is(err, peopleuc.ErrNotWaitingClient):
+		errors.Is(err, peopleuc.ErrNotWaitingClient) || errors.Is(err, peopleuc.ErrClientAccountOnly):
 		apierror.Write(c.Response(), http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, peopleuc.ErrInviteInvalid):
 		apierror.Write(c.Response(), http.StatusBadRequest, "validation_error", peopleuc.ErrInviteInvalid.Error())

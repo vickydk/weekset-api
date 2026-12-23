@@ -165,7 +165,7 @@ func (s *Store) ListBookings(ctx context.Context, centerID, clientID, trainerID 
 		       b.trainer_user_id::text, b.client_user_id::text,
 		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
 		       b.starts_at, b.ends_at, b.status,
-		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session, b.client_confirmed_at
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
 		JOIN users client ON client.id = b.client_user_id
@@ -187,7 +187,7 @@ func (s *Store) ListCompleted(ctx context.Context, centerID, clientID, trainerID
 		       b.trainer_user_id::text, b.client_user_id::text,
 		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
 		       b.starts_at, b.ends_at, b.status,
-		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session, b.client_confirmed_at
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
 		JOIN users client ON client.id = b.client_user_id
@@ -208,8 +208,12 @@ func scanBookings(rows pgx.Rows) ([]port.Booking, error) {
 	out := []port.Booking{}
 	for rows.Next() {
 		var booking port.Booking
-		if err := rows.Scan(&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID, &booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.HasLog, &booking.Counts); err != nil {
+		var coming *time.Time
+		if err := rows.Scan(&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID, &booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.HasLog, &booking.Counts, &coming); err != nil {
 			return nil, err
+		}
+		if coming != nil {
+			booking.ComingAt = *coming
 		}
 		out = append(out, booking)
 	}
@@ -218,20 +222,24 @@ func scanBookings(rows pgx.Rows) ([]port.Booking, error) {
 
 func (s *Store) FindBooking(ctx context.Context, centerID, bookingID string) (port.Booking, error) {
 	var booking port.Booking
+	var coming *time.Time
 	err := s.pool.QueryRow(ctx, `
 		SELECT b.id::text, b.fitness_center_id::text, b.branch_id::text,
 		       b.trainer_user_id::text, b.client_user_id::text,
 		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
 		       b.starts_at, b.ends_at, b.status,
-		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session, b.client_confirmed_at
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
 		JOIN users client ON client.id = b.client_user_id
 		WHERE b.fitness_center_id = $1 AND b.id = $2`, centerID, bookingID).Scan(
 		&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID,
-		&booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.HasLog, &booking.Counts)
+		&booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.HasLog, &booking.Counts, &coming)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return port.Booking{}, user.ErrNotFound
+	}
+	if coming != nil {
+		booking.ComingAt = *coming
 	}
 	return booking, err
 }
@@ -314,7 +322,7 @@ func (s *Store) SeriesBookings(ctx context.Context, centerID, seriesID string) (
 	rows, err := s.pool.Query(ctx, `
 		SELECT id::text, fitness_center_id::text, branch_id::text, trainer_user_id::text, client_user_id::text,
 		       '', '', COALESCE(series_id::text, ''), starts_at, ends_at, status,
-		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = bookings.id), counts_session
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = bookings.id), counts_session, client_confirmed_at
 		FROM bookings
 		WHERE fitness_center_id = $1 AND series_id = $2
 		ORDER BY starts_at`, centerID, seriesID)
@@ -325,9 +333,19 @@ func (s *Store) SeriesBookings(ctx context.Context, centerID, seriesID string) (
 	return scanBookings(rows)
 }
 
+func (s *Store) SetComing(ctx context.Context, centerID, bookingID string, at time.Time) error {
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE bookings SET client_confirmed_at = COALESCE(client_confirmed_at, $3), updated_at = now()
+		WHERE fitness_center_id = $1 AND id = $2 AND status = 'confirmed'`, centerID, bookingID, at)
+	if err == nil && tag.RowsAffected() == 0 {
+		return s.missingOrChanged(ctx, centerID, bookingID)
+	}
+	return err
+}
+
 func (s *Store) MoveBooking(ctx context.Context, centerID, bookingID string, start, end time.Time) error {
 	tag, err := s.pool.Exec(ctx, `
-		UPDATE bookings SET starts_at = $3, ends_at = $4, updated_at = now()
+		UPDATE bookings SET starts_at = $3, ends_at = $4, status = 'requested', client_confirmed_at = NULL, updated_at = now()
 		WHERE fitness_center_id = $1 AND id = $2 AND status IN ('requested', 'confirmed')`, centerID, bookingID, start, end)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23P01" {

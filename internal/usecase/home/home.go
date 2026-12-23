@@ -73,6 +73,7 @@ type Session struct {
 	BranchName  string
 	Status      string
 	HasLog      bool
+	Coming      bool
 }
 
 // BranchLoad is one branch on the fitness-center dashboard.
@@ -266,7 +267,7 @@ func (s *Service) withToday(ctx context.Context, scope membership.Scope, card Ca
 		sessions = append(sessions, Session{
 			ID: row.ID, Time: row.StartsAt.In(loc).Format("15:04"), StartsAt: row.StartsAt,
 			ClientName: row.ClientName, TrainerName: row.TrainerName,
-			BranchName: card.BranchName, Status: row.Status, HasLog: row.HasLog,
+			BranchName: card.BranchName, Status: row.Status, HasLog: row.HasLog, Coming: !row.ComingAt.IsZero(),
 		})
 	}
 	card.Sessions = sessions

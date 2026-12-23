@@ -18,11 +18,12 @@ import (
 
 // Service opens a fitness center and keeps its branches.
 type Service struct {
-	Centers port.CenterStore
-	Users   port.UserRepository
-	Auth    *authuc.Service
-	Hasher  password.Hasher
-	Now     func() time.Time
+	Centers    port.CenterStore
+	Workspaces port.WorkspaceStore
+	Users      port.UserRepository
+	Auth       *authuc.Service
+	Hasher     password.Hasher
+	Now        func() time.Time
 }
 
 // OpenInput is the public center registration.
@@ -37,6 +38,16 @@ type OpenInput struct {
 
 // Open creates the user, the center, the first branch, and the super-admin membership.
 func (s *Service) Open(ctx context.Context, in OpenInput) (authuc.Session, error) {
+	return s.open(ctx, in, s.Centers.CreateCenter)
+}
+
+// OpenWorkspace creates a trainer who works without a club. They own a small
+// center with one branch and train there.
+func (s *Service) OpenWorkspace(ctx context.Context, in OpenInput) (authuc.Session, error) {
+	return s.open(ctx, in, s.Workspaces.CreateWorkspace)
+}
+
+func (s *Service) open(ctx context.Context, in OpenInput, create func(context.Context, port.CenterDraft) error) (authuc.Session, error) {
 	if _, err := time.LoadLocation(in.Timezone); err != nil {
 		return authuc.Session{}, fmt.Errorf("timezone")
 	}
@@ -45,7 +56,7 @@ func (s *Service) Open(ctx context.Context, in OpenInput) (authuc.Session, error
 		return authuc.Session{}, err
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Email))
-	err = s.Centers.CreateCenter(ctx, port.CenterDraft{
+	err = create(ctx, port.CenterDraft{
 		UserID:       newID(),
 		Email:        email,
 		PasswordHash: hash,

@@ -66,6 +66,10 @@ type ScheduleStore interface {
 	ChangeSeriesStatus(ctx context.Context, centerID, seriesID string, from, to schedule.Status) (int, error)
 	SaveSeries(ctx context.Context, series Series, bookings []Booking) error
 	SeriesBookings(ctx context.Context, centerID, seriesID string) ([]Booking, error)
+	// SetComing keeps the first time, and needs a confirmed booking. Otherwise
+	// it returns schedule.ErrStatusChanged.
+	SetComing(ctx context.Context, centerID, bookingID string, at time.Time) error
+	// MoveBooking makes the booking requested again at the new time.
 	MoveBooking(ctx context.Context, centerID, bookingID string, start, end time.Time) error
 	SaveSeriesSkip(ctx context.Context, centerID, branchID, seriesID, occurrence string) error
 	AddNotification(ctx context.Context, notice Notification) error
@@ -97,6 +101,8 @@ type Booking struct {
 	HasLog          bool
 	// Counts is nil while the session is open.
 	Counts *bool
+	// ComingAt is zero until the client says they will be there.
+	ComingAt time.Time
 }
 
 // Series is a fixed weekly pattern.

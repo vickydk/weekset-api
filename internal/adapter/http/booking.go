@@ -39,6 +39,8 @@ func MountBookings(e *echo.Echo, svc *scheduleuc.Service, authSvc *authuc.Servic
 	series.POST("/:id/move", h.move)
 	e.GET("/v1/notifications", h.inbox, h.auth.requireUser)
 	e.POST("/v1/notifications/:id/read", h.openNotice, h.auth.requireUser)
+	authed.POST("/:id/coming", h.end(h.svc.Coming))
+	authed.POST("/:id/move", h.moveOne)
 	authed.PUT("/:id/log", h.writeLog)
 	authed.GET("/:id/log", h.readLog)
 	h.mountOutcomes(e)
@@ -216,6 +218,18 @@ func (h bookingHandler) move(c echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
+func (h bookingHandler) moveOne(c echo.Context) error {
+	var body bookingBody
+	if err := decode(c, &body); err != nil {
+		return nil
+	}
+	booking, err := h.svc.MoveOne(c.Request().Context(), userID(c), c.Param("id"), body.StartsAt, body.EndsAt, requestHeaders(c))
+	if err != nil {
+		return writeScheduleError(c, err)
+	}
+	return c.JSON(http.StatusOK, bookingJSON(booking))
+}
+
 func (h bookingHandler) inbox(c echo.Context) error {
 	rows, err := h.svc.Inbox(c.Request().Context(), userID(c), requestHeaders(c))
 	if err != nil {
@@ -312,17 +326,22 @@ func logJSON(log port.SessionLog) map[string]any {
 }
 
 func bookingJSON(booking port.Booking) map[string]any {
+	coming := ""
+	if !booking.ComingAt.IsZero() {
+		coming = booking.ComingAt.UTC().Format(time.RFC3339)
+	}
 	return map[string]any{
-		"id":              booking.ID,
-		"starts_at":       booking.StartsAt.UTC().Format(time.RFC3339),
-		"ends_at":         booking.EndsAt.UTC().Format(time.RFC3339),
-		"status":          booking.Status,
-		"client_name":     booking.ClientName,
-		"trainer_name":    booking.TrainerName,
-		"trainer_user_id": booking.TrainerUserID,
-		"client_user_id":  booking.ClientUserID,
-		"series_id":       booking.SeriesID,
-		"has_log":         booking.HasLog,
-		"counts_session":  booking.Counts,
+		"id":                  booking.ID,
+		"starts_at":           booking.StartsAt.UTC().Format(time.RFC3339),
+		"ends_at":             booking.EndsAt.UTC().Format(time.RFC3339),
+		"status":              booking.Status,
+		"client_name":         booking.ClientName,
+		"trainer_name":        booking.TrainerName,
+		"trainer_user_id":     booking.TrainerUserID,
+		"client_user_id":      booking.ClientUserID,
+		"series_id":           booking.SeriesID,
+		"has_log":             booking.HasLog,
+		"counts_session":      booking.Counts,
+		"client_confirmed_at": coming,
 	}
 }

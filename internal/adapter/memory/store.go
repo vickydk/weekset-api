@@ -41,6 +41,8 @@ type Store struct {
 	lowNoticed   map[string]string
 	untilNoticed map[string]string
 	profiles     map[string]port.TrainingProfile
+	owners       map[string]string
+	links        []clientInvite
 	lastMail     string
 }
 
@@ -58,6 +60,7 @@ func NewStore() *Store {
 		lowNoticed:   map[string]string{},
 		untilNoticed: map[string]string{},
 		profiles:     map[string]port.TrainingProfile{},
+		owners:       map[string]string{},
 	}
 }
 
