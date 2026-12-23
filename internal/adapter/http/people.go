@@ -83,7 +83,7 @@ func (b assignBody) Validate() error {
 //	@Param       body body assignBody true "body"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/assignments [post]
@@ -109,7 +109,7 @@ func (h centerHandler) assignTrainer(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Router      /v1/people [get]
 func (h centerHandler) listPeople(c echo.Context) error {
@@ -145,7 +145,7 @@ func (h centerHandler) listPeople(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       user_id path string true "id"
 //	@Success     204
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/people/{user_id}/suspend [post]
@@ -168,7 +168,7 @@ func (h centerHandler) suspendPerson(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       user_id path string true "id"
 //	@Success     204
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/people/{user_id}/restore [post]
@@ -191,7 +191,7 @@ func (h centerHandler) restorePerson(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       user_id path string true "id"
 //	@Success     204
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"

@@ -20,12 +20,10 @@ import (
 
 	_ "github.com/vickydk/weekset-api/docs" // the API docs behind /docs
 	"github.com/vickydk/weekset-api/internal/adapter/fcm"
+	"github.com/vickydk/weekset-api/internal/adapter/firebaseauth"
 	httpadapter "github.com/vickydk/weekset-api/internal/adapter/http"
 	"github.com/vickydk/weekset-api/internal/adapter/postgres"
-	"github.com/vickydk/weekset-api/internal/adapter/smtp"
 	"github.com/vickydk/weekset-api/internal/platform/logger"
-	"github.com/vickydk/weekset-api/internal/platform/password"
-	"github.com/vickydk/weekset-api/internal/platform/token"
 	outbound "github.com/vickydk/weekset-api/internal/port"
 	authuc "github.com/vickydk/weekset-api/internal/usecase/auth"
 	centeruc "github.com/vickydk/weekset-api/internal/usecase/center"
@@ -68,26 +66,19 @@ func main() {
 		router.GET("/docs/*", echoswagger.WrapHandler)
 	}
 	if store != nil {
-		secret, err := token.Secret(os.Getenv("APP_ENV"), os.Getenv("JWT_SECRET"))
+		projectID, emulator := os.Getenv("FIREBASE_PROJECT_ID"), os.Getenv("FIREBASE_AUTH_EMULATOR_HOST")
+		verifier, err := firebaseauth.New(os.Getenv("APP_ENV"), projectID, emulator)
 		if err != nil {
 			fail("configuration", err)
 		}
-		mail, err := mailer(os.Getenv("APP_ENV"))
-		if err != nil {
-			fail("configuration", err)
+		if projectID == "" {
+			logger.Get().Info(context.Background(), "FIREBASE_PROJECT_ID is empty, so nobody can sign in")
 		}
 		alerts, err := pushSender(os.Getenv("FIREBASE_CREDENTIALS_FILE"))
 		if err != nil {
 			fail("configuration", err)
 		}
-		authSvc := &authuc.Service{
-			Users:  store,
-			Tokens: store,
-			Resets: store,
-			Mailer: mail,
-			Hasher: password.Default(),
-			Issuer: token.Issuer{Secret: []byte(secret), TTL: 15 * time.Minute},
-		}
+		authSvc := &authuc.Service{Users: store, Verifier: verifier}
 		httpadapter.MountAuth(router, authSvc)
 		peopleSvc := &peopleuc.Service{Centers: store, Users: store, Workspaces: store, Schedule: store}
 		centerSvc := &centeruc.Service{
@@ -95,7 +86,6 @@ func main() {
 			Workspaces: store,
 			Users:      store,
 			Auth:       authSvc,
-			Hasher:     password.Default(),
 		}
 		httpadapter.MountCenter(router, centerSvc, peopleSvc, authSvc)
 		httpadapter.MountWorkspaces(router, centerSvc, peopleSvc, authSvc, os.Getenv("INVITE_LINK_URL"))
@@ -128,19 +118,6 @@ const pushEvery = 5 * time.Second
 func fail(what string, err error) {
 	logger.Get().Error(context.Background(), what, logger.Field{Key: "error", Val: err})
 	os.Exit(1)
-}
-
-// mailer sends nothing in development unless SMTP_HOST is set. Anywhere else a
-// reset email that never arrives would lock people out, so the start fails.
-func mailer(env string) (outbound.Mailer, error) {
-	if env == "development" && os.Getenv("SMTP_HOST") == "" {
-		return postgres.LogMailer{}, nil
-	}
-	return smtp.New(smtp.Config{
-		Host: os.Getenv("SMTP_HOST"), Port: os.Getenv("SMTP_PORT"),
-		Username: os.Getenv("SMTP_USERNAME"), Password: os.Getenv("SMTP_PASSWORD"),
-		From: os.Getenv("MAIL_FROM"), ResetURL: os.Getenv("RESET_LINK_URL"),
-	})
 }
 
 // pushSender is off until there is a Firebase project.

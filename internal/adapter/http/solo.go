@@ -69,7 +69,7 @@ func (b soloBody) Validate() error {
 //	@Param       body body soloBody true "body"
 //	@Success     201 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
 //	@Router      /v1/solo-plans [post]
@@ -102,7 +102,7 @@ func (h soloHandler) assign(c echo.Context) error {
 //	@Param       date query string false "date"
 //	@Success     200 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/solo-plans [get]
 func (h soloHandler) read(c echo.Context) error {
@@ -123,7 +123,7 @@ func (h soloHandler) read(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Router      /v1/solo-plans/clients [get]
 func (h soloHandler) clients(c echo.Context) error {
@@ -151,7 +151,7 @@ func (h soloHandler) clients(c echo.Context) error {
 //	@Param       date query string true "date"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
 //	@Router      /v1/solo-plans [delete]
@@ -173,7 +173,7 @@ func (h soloHandler) remove(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Router      /v1/solo-plans/upcoming [get]
 func (h soloHandler) upcoming(c echo.Context) error {
@@ -221,7 +221,7 @@ func (b resultBody) Validate() error { return nil }
 //	@Param       body body resultBody true "body"
 //	@Success     200 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
 //	@Router      /v1/solo-plans/{id}/log [put]
@@ -254,7 +254,7 @@ func (h soloHandler) writeResult(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/solo-plans/{id}/log [get]
 func (h soloHandler) readResult(c echo.Context) error {

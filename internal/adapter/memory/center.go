@@ -10,15 +10,15 @@ import (
 func (s *Store) CreateCenter(_ context.Context, draft port.CenterDraft) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.byEmail[draft.Email]; ok {
-		return user.ErrEmailInUse
+	if err := s.registered(draft.Email, draft.FirebaseID); err != nil {
+		return err
 	}
 	s.users[draft.UserID] = user.User{
-		ID:           draft.UserID,
-		Email:        draft.Email,
-		PasswordHash: draft.PasswordHash,
-		DisplayName:  draft.DisplayName,
-		AccountType:  user.AccountCenter,
+		ID:          draft.UserID,
+		Email:       draft.Email,
+		FirebaseID:  draft.FirebaseID,
+		DisplayName: draft.DisplayName,
+		AccountType: user.AccountCenter,
 	}
 	s.byEmail[draft.Email] = draft.UserID
 	s.members[draft.UserID] = []port.MembershipView{{

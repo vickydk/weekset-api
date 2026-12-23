@@ -22,7 +22,7 @@ func TestOneLinkConnectsOneClient(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	draft := port.CenterDraft{
-		UserID: newTestID(), Email: "kim@harbor.club", PasswordHash: "hash", DisplayName: "Kim", CenterID: newTestID(), CenterName: "Kim gym",
+		UserID: newTestID(), Email: "kim@harbor.club", FirebaseID: "fb-kim", DisplayName: "Kim", CenterID: newTestID(), CenterName: "Kim gym",
 		Timezone: "Asia/Jakarta", BranchID: newTestID(), BranchName: "Kim gym", MembershipID: newTestID(),
 	}
 	require.NoError(t, store.CreateWorkspace(ctx, draft))
@@ -51,8 +51,8 @@ func TestOneLinkConnectsOneClient(t *testing.T) {
 	var wait sync.WaitGroup
 	for i := range 6 {
 		person := newTestID()
-		_, err := store.pool.Exec(ctx, `INSERT INTO users (id, email, password_hash, display_name, account_type)
-			VALUES ($1, $2, 'hash', 'Client', 'client')`, person, person+"@harbor.club")
+		_, err := store.pool.Exec(ctx, `INSERT INTO users (id, email, display_name, account_type)
+			VALUES ($1, $2, 'Client', 'client')`, person, person+"@harbor.club")
 		require.NoError(t, err, i)
 		wait.Go(func() {
 			member := newTestID()

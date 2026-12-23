@@ -54,7 +54,7 @@ func MountCrashes(e *echo.Echo, auth *authuc.Service) {
 //	@Param       body body crashBody true "body"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     429 {object} apierror.ErrorResponse "Wait a minute"
 //	@Router      /v1/crash-reports [post]
 func reportCrash(c echo.Context) error {

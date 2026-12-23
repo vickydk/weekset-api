@@ -12,13 +12,11 @@ import (
 	"github.com/vickydk/weekset-api/internal/port"
 )
 
-// Store is the account, the refresh family, and password resets.
+// Store holds everything in maps and lists.
 type Store struct {
 	mu           sync.Mutex
 	users        map[string]user.User
 	byEmail      map[string]string
-	refresh      []port.RefreshToken
-	resets       []port.PasswordReset
 	members      map[string][]port.MembershipView
 	branches     []port.Branch
 	centers      []storedCenter
@@ -49,7 +47,6 @@ type Store struct {
 	owners       map[string]string
 	soloLogs     map[string]port.SoloLog
 	links        []clientInvite
-	lastMail     string
 }
 
 // NewStore is empty.
@@ -74,8 +71,8 @@ func NewStore() *Store {
 func (s *Store) Create(_ context.Context, account user.User) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.byEmail[account.Email]; ok {
-		return user.ErrEmailInUse
+	if err := s.registered(account.Email, account.FirebaseID); err != nil {
+		return err
 	}
 	s.users[account.ID] = account
 	s.byEmail[account.Email] = account.ID
@@ -115,15 +112,45 @@ func (s *Store) Rename(_ context.Context, id, displayName string) error {
 	return nil
 }
 
-func (s *Store) UpdatePassword(_ context.Context, id, passwordHash string) error {
+func (s *Store) FindByFirebaseID(_ context.Context, firebaseID string) (user.User, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if account, ok := s.signedUp(firebaseID); ok {
+		return account, nil
+	}
+	return user.User{}, user.ErrNotFound
+}
+
+// LinkFirebase connects an account that has no sign-in yet.
+func (s *Store) LinkFirebase(_ context.Context, id, firebaseID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	account, ok := s.users[id]
-	if !ok {
+	if !ok || account.FirebaseID != "" {
 		return user.ErrNotFound
 	}
-	account.PasswordHash = passwordHash
+	account.FirebaseID = firebaseID
 	s.users[id] = account
+	return nil
+}
+
+func (s *Store) signedUp(firebaseID string) (user.User, bool) {
+	for _, account := range s.users {
+		if firebaseID != "" && account.FirebaseID == firebaseID {
+			return account, true
+		}
+	}
+	return user.User{}, false
+}
+
+// registered is the unique email and the unique sign-in of the users table.
+func (s *Store) registered(email, firebaseID string) error {
+	if _, ok := s.signedUp(firebaseID); ok {
+		return user.ErrAlreadyRegistered
+	}
+	if _, ok := s.byEmail[email]; ok {
+		return user.ErrEmailInUse
+	}
 	return nil
 }
 
@@ -141,99 +168,4 @@ func (s *Store) PutMemberships(userID string, rows []port.MembershipView) {
 	for _, row := range rows {
 		s.memberIDs[memberKey(userID, row.FitnessCenterID)] = userID + ":" + row.FitnessCenterID
 	}
-}
-
-func (s *Store) SaveRefresh(_ context.Context, token port.RefreshToken) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.refresh = append(s.refresh, token)
-	return nil
-}
-
-func (s *Store) FindRefresh(_ context.Context, tokenHash string) (port.RefreshToken, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, token := range s.refresh {
-		if token.TokenHash == tokenHash {
-			return token, nil
-		}
-	}
-	return port.RefreshToken{}, user.ErrNotFound
-}
-
-func (s *Store) RevokeRefresh(_ context.Context, id string, at time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i := range s.refresh {
-		if s.refresh[i].ID == id && s.refresh[i].RevokedAt == nil {
-			s.refresh[i].RevokedAt = &at
-		}
-	}
-	return nil
-}
-
-func (s *Store) RevokeFamily(_ context.Context, familyID string, at time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i := range s.refresh {
-		if s.refresh[i].FamilyID == familyID && s.refresh[i].RevokedAt == nil {
-			s.refresh[i].RevokedAt = &at
-		}
-	}
-	return nil
-}
-
-func (s *Store) RevokeUserRefresh(_ context.Context, userID string, at time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i := range s.refresh {
-		if s.refresh[i].UserID == userID && s.refresh[i].RevokedAt == nil {
-			s.refresh[i].RevokedAt = &at
-		}
-	}
-	return nil
-}
-
-func (s *Store) SaveReset(_ context.Context, reset port.PasswordReset) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.resets = append(s.resets, reset)
-	return nil
-}
-
-func (s *Store) FindReset(_ context.Context, tokenHash string) (port.PasswordReset, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, reset := range s.resets {
-		if reset.TokenHash == tokenHash {
-			return reset, nil
-		}
-	}
-	return port.PasswordReset{}, user.ErrNotFound
-}
-
-func (s *Store) MarkResetUsed(_ context.Context, id string, at time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i := range s.resets {
-		if s.resets[i].ID == id {
-			s.resets[i].UsedAt = &at
-		}
-	}
-	return nil
-}
-
-// SendPasswordReset records the latest token so a test can complete the reset.
-func (s *Store) SendPasswordReset(_ context.Context, _, token string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.lastMail = token
-	return nil
-}
-
-// LastResetToken is the token the mailer would have sent.
-func (s *Store) LastResetToken() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.lastMail
 }

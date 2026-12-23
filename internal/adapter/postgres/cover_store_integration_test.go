@@ -27,9 +27,9 @@ func branchStore(t *testing.T) (*Store, *scheduleuc.Service) {
 	store := weekStore(t)
 	ctx := context.Background()
 	for _, statement := range []string{
-		`INSERT INTO users (id, email, password_hash, display_name, account_type) VALUES
-			('` + testOther + `', 'kim@harbor.club', 'hash', 'Kim', 'trainer'),
-			('` + testManager + `', 'lee@harbor.club', 'hash', 'Lee', 'manager')`,
+		`INSERT INTO users (id, email, display_name, account_type) VALUES
+			('` + testOther + `', 'kim@harbor.club', 'Kim', 'trainer'),
+			('` + testManager + `', 'lee@harbor.club', 'Lee', 'manager')`,
 		`INSERT INTO memberships (id, user_id, fitness_center_id, role, status, branch_id)
 		 SELECT id, id, '` + testCenter + `', account_type, 'active', CASE WHEN account_type <> 'manager' THEN '` + testBranch + `'::uuid END FROM users`,
 		`INSERT INTO manager_branches (membership_id, fitness_center_id, branch_id) VALUES ('` + testManager + `', '` + testCenter + `', '` + testBranch + `')`,

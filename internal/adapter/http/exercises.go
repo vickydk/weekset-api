@@ -32,7 +32,7 @@ func MountExercises(e *echo.Echo, store port.ExerciseStore, authSvc *authuc.Serv
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Router      /v1/exercises [get]
 func (h exerciseHandler) list(c echo.Context) error {
 	found, err := h.store.ListExercises(c.Request().Context())

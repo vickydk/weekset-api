@@ -12,11 +12,12 @@ const (
 	AccountCenter  AccountType = "center"
 )
 
-// User is the login. Role lives on the membership.
+// User is the account. Role lives on the membership.
+// FirebaseID is empty until the person signs in.
 type User struct {
-	ID           string
-	Email        string
-	PasswordHash string
-	DisplayName  string
-	AccountType  AccountType
+	ID          string
+	Email       string
+	FirebaseID  string
+	DisplayName string
+	AccountType AccountType
 }

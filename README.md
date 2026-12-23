@@ -34,7 +34,7 @@ Every route is described at [localhost:8080/docs/index.html](http://localhost:80
 
 | Area | What the API does |
 | --- | --- |
-| Account | Register, sign in, renew, reset a password, ask for deletion |
+| Account | Open or create the account of a person who signed in with Firebase, change the name, ask for deletion |
 | Joining | A trainer's own workspace, client invites, center invites. An invite works once, for seven days |
 | The week | Open and closed hours, requests, fixed weeks, moving and cancelling |
 | Session log | The trainer writes it, the client reads it |
@@ -45,7 +45,7 @@ Every route is described at [localhost:8080/docs/index.html](http://localhost:80
 
 ## Rules every route keeps
 
-- **Access comes from the membership.** The access token names the person and nothing else. A role, center or branch in a request body grants nothing.
+- **Access comes from the membership.** The Firebase token names the person and nothing else. A role, center or branch in a request body grants nothing.
 - **The selected center and branch are headers.** `X-Weekset-Center` and `X-Weekset-Branch` are checked against the caller's memberships.
 - **Hidden means 404.** Another center, another branch or another trainer's client is `not_found`. A suspended membership is 403 `membership_suspended`.
 - **Notes stay private.** Managers and the center account get no note, sets, reps or load. Logs and the audit trail hold ids, not workout content or personal data.
@@ -56,7 +56,26 @@ Every route is described at [localhost:8080/docs/index.html](http://localhost:80
   {"error": {"code": "not_found", "message": "not found"}}
   ```
 
-An access token lasts 15 minutes. The refresh token changes on each use, and using an old one ends that session.
+## Signing in
+
+Firebase keeps the passwords and the Google and Apple sign-ins. The API stores none of them.
+
+1. The app signs the person in with Firebase and sends the ID token as `Authorization: Bearer <token>` on every request.
+2. `POST /v1/auth/login` answers with the account, or with 404 `no_account` for somebody new.
+3. A new person chooses a role. The app then calls `/v1/auth/signup`, `/v1/trainer-workspaces` or `/v1/fitness-centers`.
+
+The API checks the token with Google's public keys, so it needs only the project id. When Google does not answer, it says 503 `sign_in_unavailable`, and the app keeps the person signed in.
+
+**On your machine**, put your Firebase project id in `.env`. To work without a real project, run the emulator and set both values:
+
+```bash
+npx firebase-tools emulators:start --only auth --project demo-weekset
+# .env
+FIREBASE_PROJECT_ID=demo-weekset
+FIREBASE_AUTH_EMULATOR_HOST=localhost:9099
+```
+
+**Deleting an account** has two parts. A person who answers a deletion request also deletes the user in the Firebase console.
 
 ## Settings
 
@@ -67,9 +86,9 @@ An access token lasts 15 minutes. The refresh token changes on each use, and usi
 | `APP_ENV` | `development` turns on `/docs` and relaxes the checks below. |
 | `APP_PORT` | Default `8080`. |
 | `DATABASE_URL` | Postgres. Without it only `/health` and `/ready` answer. |
-| `JWT_SECRET` | Signs access tokens. Outside development it must be private and at least 32 characters. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | Password reset email, always over TLS. Development sends nothing while `SMTP_HOST` is empty. |
-| `INVITE_LINK_URL`, `RESET_LINK_URL` | The web pages that open the app from an invite or a reset email. Both can stay empty. |
+| `FIREBASE_PROJECT_ID` | The project people sign in with. Needed outside development. |
+| `FIREBASE_AUTH_EMULATOR_HOST` | The Firebase emulator, in development only. |
+| `INVITE_LINK_URL` | The web page that opens the app from an invite. It can stay empty. |
 | `FIREBASE_CREDENTIALS_FILE` | Path to the service account key, outside this repository. Without it no push is sent. |
 
 ## Release
@@ -82,7 +101,7 @@ By hand:
 2. Run it with the argument `migrate`. It applies the migrations and stops.
 3. Start the new version.
 
-Serve it only behind TLS. The process itself speaks plain HTTP. Outside development it does not start without a valid `JWT_SECRET` and the mail settings.
+Serve it only behind TLS. The process itself speaks plain HTTP. Outside development it does not start without `FIREBASE_PROJECT_ID`.
 
 Use `/health` to see that the process is up, and `/ready` to see that the database answers.
 
@@ -98,7 +117,7 @@ internal/
   port/               the interfaces between them
   domain/             the rules, without HTTP or SQL
   adapter/postgres/   the queries
-  adapter/smtp, fcm/  email and push
+  adapter/firebaseauth, fcm/  sign-in tokens and push
 migrations/           SQL, built into the binary
 docs/                 code guidelines and generated API docs
 ```

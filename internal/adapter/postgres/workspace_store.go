@@ -17,13 +17,10 @@ func (s *Store) CreateWorkspace(ctx context.Context, draft port.CenterDraft) err
 		return err
 	}
 	defer tx.Rollback(ctx)
-	_, err = tx.Exec(ctx, `INSERT INTO users (id, email, password_hash, display_name, account_type)
-		VALUES ($1, $2, $3, $4, 'trainer')`, draft.UserID, draft.Email, draft.PasswordHash, draft.DisplayName)
-	if isUnique(err) {
-		return user.ErrEmailInUse
-	}
+	_, err = tx.Exec(ctx, `INSERT INTO users (id, email, firebase_id, display_name, account_type)
+		VALUES ($1, $2, NULLIF($3, ''), $4, 'trainer')`, draft.UserID, draft.Email, draft.FirebaseID, draft.DisplayName)
 	if err != nil {
-		return err
+		return accountError(err)
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO fitness_centers (id, name, timezone, kind, owner_user_id)
 		VALUES ($1, $2, $3, 'solo_trainer', $4)`, draft.CenterID, draft.CenterName, draft.Timezone, draft.UserID)

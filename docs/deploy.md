@@ -20,10 +20,8 @@ You need a server of its own with Docker, Docker Compose and Git, ports 80 and 4
    | --- | --- |
    | `API_DOMAIN` | The domain, without `https://` |
    | `POSTGRES_PASSWORD` | From `openssl rand -hex 24`. Letters and digits only, because it is part of an address. Postgres reads it only on the first start. |
-   | `JWT_SECRET` | From `openssl rand -hex 32` |
-   | `SMTP_HOST`, `MAIL_FROM` | Required, the API does not start without them |
-   | `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | From the email provider. The port is 587 when empty. |
-   | `INVITE_LINK_URL`, `RESET_LINK_URL` | Optional |
+   | `FIREBASE_PROJECT_ID` | The Firebase project people sign in with, the same as in the app. It is not a secret |
+   | `INVITE_LINK_URL` | Optional |
    | `FIREBASE_CREDENTIALS_FILE` | Optional. Put the key in `~/weekset-api/secrets/`, readable by every user, and set `/run/secrets/<file name>`. |
 
 3. In the GitHub repository, add the secrets `LIGHTSAIL_HOST`, `LIGHTSAIL_USER` and `LIGHTSAIL_SSH_KEY`, then the variable `DEPLOY_ENABLED` with the value `true`.

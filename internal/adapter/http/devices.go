@@ -56,7 +56,7 @@ func (b deviceBody) Validate() error {
 //	@Param       body body deviceBody true "body"
 //	@Success     200 {object} map[string]string
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Router      /v1/devices [put]
 func (h deviceHandler) save(c echo.Context) error {
 	var body deviceBody
@@ -81,7 +81,7 @@ func (h deviceHandler) save(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     204
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/devices/{id} [delete]
 func (h deviceHandler) remove(c echo.Context) error {
@@ -101,7 +101,7 @@ func (h deviceHandler) remove(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     200 {object} map[string]bool
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Router      /v1/notification-settings [get]
 func (h deviceHandler) settings(c echo.Context) error {
 	settings, err := h.svc.Settings(c.Request().Context(), userID(c))
@@ -138,7 +138,7 @@ func (b settingsBody) Validate() error {
 //	@Param       body body settingsBody true "body"
 //	@Success     200 {object} map[string]bool
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Router      /v1/notification-settings [put]
 func (h deviceHandler) setSettings(c echo.Context) error {
 	var body settingsBody

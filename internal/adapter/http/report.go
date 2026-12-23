@@ -33,7 +33,7 @@ type reportHandler struct {
 //	@Param       week_start query string false "week_start"
 //	@Success     200 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/reports/weekly [get]
 func (h reportHandler) weekly(c echo.Context) error {

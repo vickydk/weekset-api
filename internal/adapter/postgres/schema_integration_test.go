@@ -53,10 +53,10 @@ func TestSchema(t *testing.T) {
 
 	mustExec(t, conn, `INSERT INTO fitness_centers (id, name, timezone) VALUES ($1, 'Harbor', 'Asia/Jakarta'), ($2, 'North', 'Asia/Jakarta')`, centerA, centerB)
 	mustExec(t, conn, `INSERT INTO branches (id, fitness_center_id, name) VALUES ($1, $2, 'Downtown'), ($3, $4, 'North')`, branchA, centerA, branchB, centerB)
-	mustExec(t, conn, `INSERT INTO users (id, email, password_hash, display_name, account_type) VALUES
-		($1, 'maya@harbor.club', 'hash', 'Maya', 'client'),
-		($2, 'alex@harbor.club', 'hash', 'Alex', 'trainer'),
-		($3, 'lee@harbor.club', 'hash', 'Lee', 'manager')`, clientID, trainerID, managerID)
+	mustExec(t, conn, `INSERT INTO users (id, email, display_name, account_type) VALUES
+		($1, 'maya@harbor.club', 'Maya', 'client'),
+		($2, 'alex@harbor.club', 'Alex', 'trainer'),
+		($3, 'lee@harbor.club', 'Lee', 'manager')`, clientID, trainerID, managerID)
 
 	clientA := "00000000-0000-4000-8000-000000000101"
 	clientB := "00000000-0000-4000-8000-000000000102"
@@ -71,7 +71,7 @@ func TestSchema(t *testing.T) {
 
 	suspended := "00000000-0000-4000-8000-000000000103"
 	otherClient := "00000000-0000-4000-8000-0000000000c2"
-	mustExec(t, conn, `INSERT INTO users (id, email, password_hash, display_name, account_type) VALUES ($1, 'sam@harbor.club', 'hash', 'Sam', 'client')`, otherClient)
+	mustExec(t, conn, `INSERT INTO users (id, email, display_name, account_type) VALUES ($1, 'sam@harbor.club', 'Sam', 'client')`, otherClient)
 	mustExec(t, conn, `INSERT INTO memberships (id, user_id, fitness_center_id, role, status, branch_id) VALUES ($1, $2, $3, 'client', 'suspended', $4)`, suspended, otherClient, centerA, branchA)
 	var status string
 	require.NoError(t, conn.QueryRow(ctx, `SELECT status FROM memberships WHERE id = $1`, suspended).Scan(&status))

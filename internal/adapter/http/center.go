@@ -38,8 +38,6 @@ func MountCenter(e *echo.Echo, svc *centeruc.Service, people *peopleuc.Service, 
 }
 
 type openCenterBody struct {
-	Email       string `json:"email" example:"maya@example.com"`
-	Password    string `json:"password" example:"a long password"`
 	DisplayName string `json:"display_name" example:"Maya"`
 	CenterName  string `json:"center_name" example:"Harbor"`
 	BranchName  string `json:"branch_name" example:"Downtown"`
@@ -48,8 +46,6 @@ type openCenterBody struct {
 
 func (b openCenterBody) Validate() error {
 	return validation.ValidateStruct(&b,
-		validation.Field(&b.Email, validation.Required, is.EmailFormat),
-		validation.Field(&b.Password, validation.Required, validation.Length(8, 128)),
 		validation.Field(&b.DisplayName, validation.Required, validation.Length(1, 80)),
 		validation.Field(&b.CenterName, validation.Required, validation.Length(1, 80)),
 		validation.Field(&b.BranchName, validation.Required, validation.Length(1, 80)),
@@ -60,29 +56,32 @@ func (b openCenterBody) Validate() error {
 // open godoc
 //
 //	@Summary     Open a fitness center
-//	@Description Creates the center account, the center and the first branch. Keep both tokens in secure storage.
+//	@Description Call after a Firebase sign-in that has no Weekset account yet, with the Firebase ID token. Creates the center account, the center and the first branch.
 //	@Tags        Center
 //	@Accept      json
 //	@Produce     json
+//	@Security    BearerAuth
 //	@Param       body body openCenterBody true "body"
-//	@Success     201 {object} sessionResponse
-//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
+//	@Success     201 {object} meResponse
+//	@Failure     400 {object} apierror.ErrorResponse "The body is not valid, or email_needed: the sign-in shares no email"
+//	@Failure     401 {object} apierror.ErrorResponse "The Firebase token is missing, expired or false"
+//	@Failure     409 {object} apierror.ErrorResponse "already_registered: call login. email_in_use: another account has this email"
 //	@Failure     429 {object} apierror.ErrorResponse "Too many tries. Wait a minute"
+//	@Failure     503 {object} apierror.ErrorResponse "The token could not be checked. Try again"
 //	@Router      /v1/fitness-centers [post]
 func (h centerHandler) open(c echo.Context) error {
 	var body openCenterBody
 	if err := decode(c, &body); err != nil {
 		return nil
 	}
-	session, err := h.svc.Open(c.Request().Context(), centeruc.OpenInput{
-		Email: body.Email, Password: body.Password, DisplayName: body.DisplayName,
+	profile, err := h.svc.Open(c.Request().Context(), centeruc.OpenInput{
+		IDToken: bearer(c), DisplayName: body.DisplayName,
 		CenterName: body.CenterName, BranchName: body.BranchName, Timezone: body.Timezone,
 	})
 	if err != nil {
 		return writeCenterError(c, err)
 	}
-	return c.JSON(http.StatusCreated, sessionJSON(session))
+	return c.JSON(http.StatusCreated, profileJSON(profile))
 }
 
 type nameBody struct {
@@ -105,7 +104,7 @@ func (b nameBody) Validate() error { return nil }
 //	@Param       body body nameBody true "body"
 //	@Success     201 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Router      /v1/branches [post]
 func (h centerHandler) addBranch(c echo.Context) error {
@@ -131,7 +130,7 @@ func (h centerHandler) addBranch(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Router      /v1/branches [get]
 func (h centerHandler) listBranches(c echo.Context) error {
@@ -159,7 +158,7 @@ func (h centerHandler) listBranches(c echo.Context) error {
 //	@Param       body body nameBody true "body"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Router      /v1/fitness-centers [patch]
 func (h centerHandler) updateCenter(c echo.Context) error {
@@ -188,7 +187,7 @@ func (h centerHandler) updateCenter(c echo.Context) error {
 //	@Param       body body nameBody true "body"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/branches/{id} [patch]
@@ -242,7 +241,7 @@ func (b inviteBody) Validate() error {
 //	@Param       body body inviteBody true "body"
 //	@Success     201 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
@@ -292,7 +291,7 @@ func (b branchesBody) Validate() error {
 //	@Param       body body branchesBody true "body"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/people/{user_id} [patch]
@@ -313,8 +312,9 @@ func writeCenterError(c echo.Context, err error) error {
 	switch {
 	case errors.As(err, &access):
 		apierror.Write(c.Response(), access.StatusCode(), access.Code, access.Error())
-	case errors.Is(err, user.ErrEmailInUse):
-		apierror.Write(c.Response(), http.StatusConflict, "email_in_use", user.ErrEmailInUse.Error())
+	case errors.Is(err, user.ErrEmailInUse), errors.Is(err, user.ErrUnauthorized), errors.Is(err, user.ErrAlreadyRegistered),
+		errors.Is(err, user.ErrNoEmail), errors.Is(err, user.ErrSignInUnavailable):
+		return writeUseError(c, err)
 	case errors.Is(err, user.ErrNotFound):
 		apierror.Write(c.Response(), http.StatusNotFound, "not_found", "not found")
 	case conflictCode(err) != "":

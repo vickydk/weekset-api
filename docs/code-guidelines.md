@@ -19,10 +19,10 @@ The center can see the timetable and the roster, not the note.
   constructs adapters and injects them into use cases.
 - **API versioning is `/v1/...`.** Do not invent `/v2` until we need a
   breaking change.
-- **Identity is email and password.** Hash passwords with Argon2id.
-  Issue a short-lived access token and a rotating refresh token. Rate
-  limit login. The client does not choose Trainer or Center admin on
-  sign-up. The center grants the role on the membership.
+- **Identity is a Firebase ID token.** Check it through
+  `port.TokenVerifier`. Store no password and issue no token. Rate
+  limit login and signup. The client does not choose Trainer or Center
+  admin on sign-up. The center grants the role on the membership.
 - **`APP_ENV` gates log level and similar behavior.** `development`
   locally (including unit tests unless a test sets otherwise);
   `staging` / `production` in deployed environments. Debug logs exist
@@ -95,7 +95,7 @@ Layer rules:
 1. **`domain/`** — pure Go. No HTTP, SQL, or logger imports.
    Entities and sentinel errors (`ErrNotFound`, `ErrUnauthorized`).
 2. **`port/`** — interfaces only. Outbound: repositories, `Clock`,
-   password hasher, token issuer. Inbound: the service HTTP calls.
+   the sign-in token check. Inbound: the service HTTP calls.
 3. **`usecase/<feature>/`** — implements inbound ports. Orchestrates
    domain + outbound ports. No `net/http` or `pgx`.
 4. **`adapter/http/`** — Echo handlers and middleware.
@@ -143,8 +143,8 @@ logger.Get().Info(ctx, "booking confirmed",
 
 **Do not log:**
 
-- **Secrets and credentials** — passwords, access tokens, refresh
-  tokens, `Authorization` headers, API keys.
+- **Secrets and credentials** — passwords, Firebase ID tokens,
+  `Authorization` headers, API keys.
 - **PII beyond an identifier** — email, phone, full name.
 - **Workout content** — exercises, sets, reps, load, the session note,
   and solo-plan content. Log `booking_id` or `session_log_id` instead.
@@ -166,7 +166,9 @@ unless a list needs pagination later).
 |---|---|---|---|
 | ozzo-validation failure | 400 | `validation_error` | ozzo `err.Error()` (safe) |
 | malformed JSON | 400 | `invalid_request` | `invalid request body` |
-| missing/invalid token, or bad password | 401 | `unauthorized` | `unauthorized` |
+| missing/invalid Firebase token | 401 | `unauthorized` | `unauthorized` |
+| signed in, but no Weekset account | 404 | `no_account` | `no account yet` |
+| the token could not be checked | 503 | `sign_in_unavailable` | the app keeps the person signed in |
 | authenticated but not allowed | 403 | `forbidden` | `forbidden` |
 | missing row | 404 | `not_found` | `not found` |
 | duplicate email, or a slot that is taken | 409 | `conflict` | specific, e.g. `email already in use` |
@@ -186,8 +188,8 @@ Rules:
   That is not a leak; it makes the API usable.
 - Prefer `apierror.Write(w, status, code, message)` over ad-hoc
   `json.NewEncoder` in each handler.
-- A bad password and a missing account return the same `unauthorized`
-  message. Do not tell the client which one failed.
+- Never answer 401 when the check itself failed. The app would sign the
+  person out.
 
 ```go
 // usecase
@@ -217,9 +219,9 @@ and regenerated files under `docs/` (`docs.go`, `swagger.json`,
 Handler comments must be integration-ready:
 
 - When the app should call the route (not only the HTTP method).
-- Auth: `Authorization: Bearer <access token>` after login. Do not
+- Auth: `Authorization: Bearer <Firebase ID token>`. Do not
   accept a role or a center id as a way to gain access.
-- Success body fields to persist (especially UUID `id` and token expiry).
+- Success body fields to persist (especially UUID `id`).
 - Every status the handler actually returns, with `error.code` for
   failures (`apierror.ErrorResponse`).
 - `example` tags on request/response DTO JSON fields.
@@ -242,8 +244,7 @@ packages:
   github.com/vickydk/weekset-api/internal/port:
     interfaces:
       UserRepository: {}
-      PasswordHasher: {}
-      TokenIssuer: {}
+      TokenVerifier: {}
 ```
 
 Then from the repo root: `mockery`. Re-run after adding or changing a
@@ -257,28 +258,28 @@ do not hit a real database from the default unit suite.
 
 ```go
 type testDeps struct {
-    repo *portmocks.UserRepository
-    svc  *usecase.Service
+    repo     *portmocks.UserRepository
+    verifier *portmocks.TokenVerifier
+    svc      *usecase.Service
 }
 
 func newDeps(t *testing.T) testDeps {
     t.Helper()
     repo := portmocks.NewUserRepository(t) // t.Cleanup(AssertExpectations)
-    svc := usecase.NewService(repo)
-    return testDeps{repo: repo, svc: svc}
+    verifier := portmocks.NewTokenVerifier(t)
+    return testDeps{repo: repo, verifier: verifier, svc: &usecase.Service{Users: repo, Verifier: verifier}}
 }
 
-func TestLogin_RejectsUnknownEmail(t *testing.T) {
+func TestLogin_TellsANewPersonApart(t *testing.T) {
     d := newDeps(t)
-    d.repo.On("FindByEmail", mock.Anything, "maya@harbor.club").
-        Return(nil, domain.ErrNotFound)
+    d.verifier.On("Verify", mock.Anything, "token").
+        Return(port.Identity{FirebaseID: "fb-maya"}, nil)
+    d.repo.On("FindByFirebaseID", mock.Anything, "fb-maya").
+        Return(domain.User{}, domain.ErrNotFound)
 
-    _, err := d.svc.Login(context.Background(), usecase.LoginInput{
-        Email:    "maya@harbor.club",
-        Password: "secret",
-    })
+    _, err := d.svc.Login(context.Background(), "token")
 
-    require.ErrorIs(t, err, domain.ErrUnauthorized)
+    require.ErrorIs(t, err, domain.ErrNoAccount)
 }
 ```
 
@@ -298,21 +299,21 @@ not hand-rolled `if` chains. Put a `Validate() error` method on the
 in the handler after decode, before the use case.
 
 ```go
-type LoginRequest struct {
-    Email    string `json:"email" example:"maya@harbor.club"`
-    Password string `json:"password" example:"a-long-secret"`
+type SignupRequest struct {
+    DisplayName string `json:"display_name" example:"Maya"`
+    AccountType string `json:"account_type" example:"client"`
 }
 
-func (r LoginRequest) Validate() error {
+func (r SignupRequest) Validate() error {
     return validation.ValidateStruct(&r,
-        validation.Field(&r.Email, validation.Required, is.Email),
-        validation.Field(&r.Password, validation.Required, validation.Length(8, 128)),
+        validation.Field(&r.DisplayName, validation.Required, validation.RuneLength(1, 80)),
+        validation.Field(&r.AccountType, validation.Required, validation.In("client", "trainer", "manager")),
     )
 }
 ```
 
 ```go
-var req LoginRequest
+var req SignupRequest
 if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
     apierror.Write(w, http.StatusBadRequest, "invalid_request", "invalid request body")
     return

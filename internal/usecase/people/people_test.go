@@ -11,8 +11,6 @@ import (
 	"github.com/vickydk/weekset-api/internal/adapter/memory"
 	"github.com/vickydk/weekset-api/internal/domain/membership"
 	"github.com/vickydk/weekset-api/internal/domain/user"
-	"github.com/vickydk/weekset-api/internal/platform/password"
-	"github.com/vickydk/weekset-api/internal/platform/token"
 	"github.com/vickydk/weekset-api/internal/port"
 	authuc "github.com/vickydk/weekset-api/internal/usecase/auth"
 	centeruc "github.com/vickydk/weekset-api/internal/usecase/center"
@@ -21,14 +19,14 @@ import (
 func TestInviteAcceptAssignAndRemove(t *testing.T) {
 	svc, centers, store, now := newPeople()
 	admin := openHarbor(t, centers)
-	centerID := admin.Profile.Memberships[0].FitnessCenterID
-	branchID := admin.Profile.Memberships[0].Branches[0].ID
+	centerID := admin.Memberships[0].FitnessCenterID
+	branchID := admin.Memberships[0].Branches[0].ID
 	putManager(store, "manager-1", centerID, branchID)
 	require.NoError(t, store.Create(context.Background(), user.User{
-		ID: "trainer-1", Email: "alex@harbor.club", PasswordHash: "x", DisplayName: "Alex", AccountType: user.AccountTrainer,
+		ID: "trainer-1", Email: "alex@harbor.club", DisplayName: "Alex", AccountType: user.AccountTrainer,
 	}))
 	require.NoError(t, store.Create(context.Background(), user.User{
-		ID: "client-1", Email: "maya@harbor.club", PasswordHash: "x", DisplayName: "Maya", AccountType: user.AccountClient,
+		ID: "client-1", Email: "maya@harbor.club", DisplayName: "Maya", AccountType: user.AccountClient,
 	}))
 
 	_, trainerCode, _, err := svc.Invite(context.Background(), "manager-1", "alex@harbor.club", "trainer", branchID, membership.Headers{BranchID: branchID})
@@ -89,8 +87,8 @@ func TestInviteAcceptAssignAndRemove(t *testing.T) {
 func TestManagerCannotInviteOrSuspendAManager(t *testing.T) {
 	svc, centers, store, _ := newPeople()
 	admin := openHarbor(t, centers)
-	centerID := admin.Profile.Memberships[0].FitnessCenterID
-	branchID := admin.Profile.Memberships[0].Branches[0].ID
+	centerID := admin.Memberships[0].FitnessCenterID
+	branchID := admin.Memberships[0].Branches[0].ID
 	putManager(store, "manager-1", centerID, branchID)
 	putManager(store, "manager-2", centerID, branchID)
 
@@ -107,18 +105,18 @@ func TestManagerCannotInviteOrSuspendAManager(t *testing.T) {
 func TestATrainerCannotTakeASecondBranch(t *testing.T) {
 	svc, centers, store, _ := newPeople()
 	admin := openHarbor(t, centers)
-	centerID := admin.Profile.Memberships[0].FitnessCenterID
-	branchID := admin.Profile.Memberships[0].Branches[0].ID
-	other, err := centers.AddBranch(context.Background(), admin.Profile.ID, "Kemang")
+	centerID := admin.Memberships[0].FitnessCenterID
+	branchID := admin.Memberships[0].Branches[0].ID
+	other, err := centers.AddBranch(context.Background(), admin.ID, "Kemang")
 	require.NoError(t, err)
 	require.NoError(t, store.Create(context.Background(), user.User{
-		ID: "trainer-1", Email: "alex@harbor.club", PasswordHash: "x", DisplayName: "Alex", AccountType: user.AccountTrainer,
+		ID: "trainer-1", Email: "alex@harbor.club", DisplayName: "Alex", AccountType: user.AccountTrainer,
 	}))
-	_, code, _, err := svc.Invite(context.Background(), admin.Profile.ID, "alex@harbor.club", "trainer", branchID, membership.Headers{})
+	_, code, _, err := svc.Invite(context.Background(), admin.ID, "alex@harbor.club", "trainer", branchID, membership.Headers{})
 	require.NoError(t, err)
 	require.NoError(t, svc.Accept(context.Background(), code))
 
-	_, _, _, err = svc.Invite(context.Background(), admin.Profile.ID, "alex@harbor.club", "trainer", other.ID, membership.Headers{})
+	_, _, _, err = svc.Invite(context.Background(), admin.ID, "alex@harbor.club", "trainer", other.ID, membership.Headers{})
 	assert.ErrorIs(t, err, membership.ErrTrainerHasBranch)
 
 	require.NoError(t, store.SaveInvite(context.Background(), port.Invite{
@@ -132,26 +130,26 @@ func TestATrainerCannotTakeASecondBranch(t *testing.T) {
 func TestAClientAlreadyInTheCenterIsRejected(t *testing.T) {
 	svc, centers, store, _ := newPeople()
 	admin := openHarbor(t, centers)
-	branchID := admin.Profile.Memberships[0].Branches[0].ID
+	branchID := admin.Memberships[0].Branches[0].ID
 	require.NoError(t, store.Create(context.Background(), user.User{
-		ID: "client-1", Email: "maya@harbor.club", PasswordHash: "x", DisplayName: "Maya", AccountType: user.AccountClient,
+		ID: "client-1", Email: "maya@harbor.club", DisplayName: "Maya", AccountType: user.AccountClient,
 	}))
-	_, code, _, err := svc.Invite(context.Background(), admin.Profile.ID, "maya@harbor.club", "client", branchID, membership.Headers{})
+	_, code, _, err := svc.Invite(context.Background(), admin.ID, "maya@harbor.club", "client", branchID, membership.Headers{})
 	require.NoError(t, err)
 	require.NoError(t, svc.Accept(context.Background(), code))
-	_, _, _, err = svc.Invite(context.Background(), admin.Profile.ID, "maya@harbor.club", "client", branchID, membership.Headers{})
+	_, _, _, err = svc.Invite(context.Background(), admin.ID, "maya@harbor.club", "client", branchID, membership.Headers{})
 	assert.ErrorIs(t, err, membership.ErrAlreadyInCenter)
 }
 
 func TestSuspendLeavesAnotherCenterActive(t *testing.T) {
 	svc, centers, store, _ := newPeople()
 	admin := openHarbor(t, centers)
-	centerID := admin.Profile.Memberships[0].FitnessCenterID
-	branchID := admin.Profile.Memberships[0].Branches[0].ID
+	centerID := admin.Memberships[0].FitnessCenterID
+	branchID := admin.Memberships[0].Branches[0].ID
 	require.NoError(t, store.Create(context.Background(), user.User{
-		ID: "client-1", Email: "maya@harbor.club", PasswordHash: "x", DisplayName: "Maya", AccountType: user.AccountClient,
+		ID: "client-1", Email: "maya@harbor.club", DisplayName: "Maya", AccountType: user.AccountClient,
 	}))
-	_, code, _, err := svc.Invite(context.Background(), admin.Profile.ID, "maya@harbor.club", "client", branchID, membership.Headers{})
+	_, code, _, err := svc.Invite(context.Background(), admin.ID, "maya@harbor.club", "client", branchID, membership.Headers{})
 	require.NoError(t, err)
 	require.NoError(t, svc.Accept(context.Background(), code))
 	rows, err := store.Memberships(context.Background(), "client-1")
@@ -161,7 +159,7 @@ func TestSuspendLeavesAnotherCenterActive(t *testing.T) {
 	})
 	store.PutMemberships("client-1", rows)
 
-	require.NoError(t, svc.Suspend(context.Background(), admin.Profile.ID, "client-1", membership.Headers{}))
+	require.NoError(t, svc.Suspend(context.Background(), admin.ID, "client-1", membership.Headers{}))
 	rows, err = store.Memberships(context.Background(), "client-1")
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
@@ -177,10 +175,10 @@ func TestSuspendLeavesAnotherCenterActive(t *testing.T) {
 func TestCenterListIncludesManagers(t *testing.T) {
 	svc, centers, store, _ := newPeople()
 	admin := openHarbor(t, centers)
-	centerID := admin.Profile.Memberships[0].FitnessCenterID
-	branchID := admin.Profile.Memberships[0].Branches[0].ID
+	centerID := admin.Memberships[0].FitnessCenterID
+	branchID := admin.Memberships[0].Branches[0].ID
 	putManager(store, "manager-1", centerID, branchID)
-	page, err := svc.People(context.Background(), admin.Profile.ID, membership.Headers{})
+	page, err := svc.People(context.Background(), admin.ID, membership.Headers{})
 	require.NoError(t, err)
 	require.Len(t, page.People, 1)
 	assert.Equal(t, "manager", page.People[0].Role)
@@ -195,21 +193,16 @@ func newPeople() (*Service, *centeruc.Service, *memory.Store, *time.Time) {
 	store := memory.NewStore()
 	now := time.Date(2026, 11, 24, 6, 0, 0, 0, time.UTC)
 	clock := now
-	hasher := password.Hasher{Time: 1, Memory: 8 * 1024, Threads: 1, KeyLen: 16}
-	authSvc := &authuc.Service{
-		Users: store, Tokens: store, Resets: store, Mailer: store, Hasher: hasher,
-		Issuer: token.Issuer{Secret: []byte("test-secret"), TTL: 15 * time.Minute},
-		Now:    func() time.Time { return clock },
-	}
-	centers := &centeruc.Service{Centers: store, Users: store, Auth: authSvc, Hasher: hasher, Now: func() time.Time { return clock }}
+	authSvc := &authuc.Service{Users: store, Verifier: signedIn{}}
+	centers := &centeruc.Service{Centers: store, Users: store, Auth: authSvc, Now: func() time.Time { return clock }}
 	svc := &Service{Centers: store, Users: store, Schedule: store, Now: func() time.Time { return clock }}
 	return svc, centers, store, &clock
 }
 
-func openHarbor(t *testing.T, centers *centeruc.Service) authuc.Session {
+func openHarbor(t *testing.T, centers *centeruc.Service) authuc.Profile {
 	t.Helper()
 	session, err := centers.Open(context.Background(), centeruc.OpenInput{
-		Email: "ada@harbor.club", Password: "long-enough", DisplayName: "Ada",
+		IDToken: "ada@harbor.club", DisplayName: "Ada",
 		CenterName: "Harbor Club", BranchName: "Downtown", Timezone: "Asia/Jakarta",
 	})
 	require.NoError(t, err)
@@ -218,10 +211,17 @@ func openHarbor(t *testing.T, centers *centeruc.Service) authuc.Session {
 
 func putManager(store *memory.Store, userID, centerID, branchID string) {
 	_ = store.Create(context.Background(), user.User{
-		ID: userID, Email: userID + "@harbor.club", PasswordHash: "x", DisplayName: "Lee", AccountType: user.AccountManager,
+		ID: userID, Email: userID + "@harbor.club", DisplayName: "Lee", AccountType: user.AccountManager,
 	})
 	store.PutMemberships(userID, []port.MembershipView{{
 		Role: "manager", Status: "active", FitnessCenterID: centerID, CenterName: "Harbor Club",
 		Branches: []port.BranchView{{ID: branchID, Name: "Downtown"}},
 	}})
+}
+
+// signedIn reads the token as an email that Firebase knows.
+type signedIn struct{}
+
+func (signedIn) Verify(_ context.Context, token string) (port.Identity, error) {
+	return port.Identity{FirebaseID: "fb-" + token, Email: token}, nil
 }

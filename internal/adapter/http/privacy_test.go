@@ -22,11 +22,11 @@ import (
 // A manager runs the week. Nothing they read may describe the training.
 func TestAManagerReadsNoWorkoutOrHealthField(t *testing.T) {
 	ctx := context.Background()
-	authSvc := testAuth()
 	store := memory.NewStore()
+	authSvc := testAuth(store)
 	require.NoError(t, store.CreateCenter(ctx, port.CenterDraft{CenterID: "center", BranchID: "branch", Timezone: "Asia/Jakarta"}))
 	for id, role := range map[string]string{"alex": "trainer", "maya": "client", "lee": "manager"} {
-		require.NoError(t, store.Create(ctx, user.User{ID: id, Email: id + "@weekset.test", DisplayName: id}))
+		require.NoError(t, store.Create(ctx, user.User{ID: id, FirebaseID: "fb-" + id, Email: id + "@weekset.test", DisplayName: id}))
 		store.PutMemberships(id, []port.MembershipView{{Role: role, Status: "active", FitnessCenterID: "center", BranchID: "branch", Branches: []port.BranchView{{ID: "branch"}}}})
 	}
 	now := time.Now().UTC()
@@ -37,14 +37,12 @@ func TestAManagerReadsNoWorkoutOrHealthField(t *testing.T) {
 	e := NewRouter(nil)
 	MountReports(e, &reportuc.Service{Schedule: store, Centers: store, Users: store}, authSvc)
 	MountBookings(e, &scheduleuc.Service{Schedule: store, Users: store, Balance: store, Training: store, Centers: store}, authSvc)
-	token, err := authSvc.Issuer.Sign("lee", now)
-	require.NoError(t, err)
 
 	private := regexp.MustCompile(`note|exercise|sets|reps|load|goal|limit|balance|consent|left|score`)
 	from, to := now.Add(-time.Hour).Format(time.RFC3339), now.Add(time.Hour).Format(time.RFC3339)
 	for _, path := range []string{"/v1/reports/weekly", "/v1/timetable?from=" + from + "&to=" + to, "/v1/people/alex/removal-check"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
-		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Authorization", "Bearer fb-lee")
 		rec := httptest.NewRecorder()
 		e.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusOK, rec.Code, path)

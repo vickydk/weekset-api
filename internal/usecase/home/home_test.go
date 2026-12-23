@@ -13,8 +13,6 @@ import (
 	"github.com/vickydk/weekset-api/internal/domain/membership"
 	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/user"
-	"github.com/vickydk/weekset-api/internal/platform/password"
-	"github.com/vickydk/weekset-api/internal/platform/token"
 	"github.com/vickydk/weekset-api/internal/port"
 	authuc "github.com/vickydk/weekset-api/internal/usecase/auth"
 	centeruc "github.com/vickydk/weekset-api/internal/usecase/center"
@@ -23,11 +21,11 @@ import (
 func TestANewCenterAsksForAManager(t *testing.T) {
 	svc, centers := newHome()
 	session, err := centers.Open(context.Background(), centeruc.OpenInput{
-		Email: "ada@harbor.club", Password: "long-enough", DisplayName: "Ada",
+		IDToken: "ada@harbor.club", DisplayName: "Ada",
 		CenterName: "Harbor Club", BranchName: "Downtown", Timezone: "Asia/Jakarta",
 	})
 	require.NoError(t, err)
-	card, err := svc.Home(context.Background(), session.Profile.ID, membership.Headers{})
+	card, err := svc.Home(context.Background(), session.ID, membership.Headers{})
 	require.NoError(t, err)
 	assert.Equal(t, "Which branch needs an owner?", card.Question)
 	assert.Equal(t, "Invite a manager for Downtown.", card.EmptyTitle)
@@ -47,7 +45,7 @@ func TestASuspendedMembershipCannotOpenHome(t *testing.T) {
 	svc, _ := newHome()
 	store := svc.Centers.(*memory.Store)
 	require.NoError(t, store.Create(context.Background(), user.User{
-		ID: "client-1", Email: "maya@harbor.club", PasswordHash: "x", DisplayName: "Maya", AccountType: user.AccountClient,
+		ID: "client-1", Email: "maya@harbor.club", DisplayName: "Maya", AccountType: user.AccountClient,
 	}))
 	store.PutMemberships("client-1", []port.MembershipView{{
 		Role: "client", Status: "suspended", FitnessCenterID: "center-1", CenterName: "Harbor Club",
@@ -174,11 +172,11 @@ func TestTheCenterSeesHowBusyEachBranchIs(t *testing.T) {
 	noon := time.Date(2026, 11, 23, 5, 0, 0, 0, time.UTC)
 	svc.Now = func() time.Time { return noon }
 	session, err := centers.Open(ctx, centeruc.OpenInput{
-		Email: "ada@weekset.test", Password: "long-enough", DisplayName: "Ada",
+		IDToken: "ada@weekset.test", DisplayName: "Ada",
 		CenterName: "Harbor", BranchName: "Downtown", Timezone: "Asia/Jakarta",
 	})
 	require.NoError(t, err)
-	member := session.Profile.Memberships[0]
+	member := session.Memberships[0]
 	branches, err := store.ListBranches(ctx, member.FitnessCenterID)
 	require.NoError(t, err)
 	put := func(id, series, status string, start time.Time) {
@@ -194,7 +192,7 @@ func TestTheCenterSeesHowBusyEachBranchIs(t *testing.T) {
 	put("week-1", "week", "requested", noon.AddDate(0, 0, 3))
 	put("week-2", "week", "requested", noon.AddDate(0, 0, 10))
 
-	card, err := svc.Home(ctx, session.Profile.ID, membership.Headers{})
+	card, err := svc.Home(ctx, session.ID, membership.Headers{})
 	require.NoError(t, err)
 	require.Len(t, card.Branches, 1)
 	assert.Equal(t, 2, card.Branches[0].SessionsToday)
@@ -205,12 +203,15 @@ func TestTheCenterSeesHowBusyEachBranchIs(t *testing.T) {
 
 func newHome() (*Service, *centeruc.Service) {
 	store := memory.NewStore()
-	hasher := password.Hasher{Time: 1, Memory: 8 * 1024, Threads: 1, KeyLen: 16}
-	authSvc := &authuc.Service{
-		Users: store, Tokens: store, Resets: store, Mailer: store, Hasher: hasher,
-		Issuer: token.Issuer{Secret: []byte("test-secret"), TTL: 15 * time.Minute},
-	}
+	authSvc := &authuc.Service{Users: store, Verifier: signedIn{}}
 	return &Service{Centers: store, Users: store}, &centeruc.Service{
-		Centers: store, Users: store, Auth: authSvc, Hasher: hasher,
+		Centers: store, Users: store, Auth: authSvc,
 	}
+}
+
+// signedIn reads the token as an email that Firebase knows.
+type signedIn struct{}
+
+func (signedIn) Verify(_ context.Context, token string) (port.Identity, error) {
+	return port.Identity{FirebaseID: "fb-" + token, Email: token}, nil
 }

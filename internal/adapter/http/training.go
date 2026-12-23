@@ -42,7 +42,7 @@ func (h bookingHandler) mountTraining(e *echo.Echo) {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/bookings/{id}/log-draft [get]
 func (h bookingHandler) draft(c echo.Context) error {
@@ -74,7 +74,7 @@ func (h bookingHandler) draft(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/clients [get]
 func (h bookingHandler) clients(c echo.Context) error {
@@ -100,7 +100,7 @@ func (h bookingHandler) clients(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/clients/{id} [get]
 func (h bookingHandler) client(c echo.Context) error {
@@ -136,7 +136,7 @@ func clientJSON(card scheduleuc.ClientCard) map[string]any {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/progress [get]
 //	@Router      /v1/clients/{id}/progress [get]
@@ -164,7 +164,7 @@ func (h bookingHandler) progress(c echo.Context) error {
 //	@Param       key path string true "exercise_key"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/progress/{key} [get]
 //	@Router      /v1/clients/{id}/progress/{key} [get]
@@ -228,7 +228,7 @@ func (b profileBody) Validate() error { return nil }
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/training-profile [get]
 //	@Router      /v1/clients/{id}/training-profile [get]
@@ -254,7 +254,7 @@ func (h bookingHandler) profile(c echo.Context) error {
 //	@Param       body body profileBody true "body"
 //	@Success     200 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/training-profile [put]
 //	@Router      /v1/clients/{id}/training-profile [put]
@@ -280,7 +280,7 @@ func (h bookingHandler) setProfile(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     204
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/training-profile [delete]
 func (h bookingHandler) deleteProfile(c echo.Context) error {

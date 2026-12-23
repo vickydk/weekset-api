@@ -20,7 +20,7 @@ import (
 )
 
 func TestEveryRouteIsInTheDocs(t *testing.T) {
-	e, authSvc := NewRouter(nil), testAuth()
+	e, authSvc := NewRouter(nil), testAuth(memory.NewStore())
 	people, centers, week := &peopleuc.Service{}, &centeruc.Service{}, &scheduleuc.Service{}
 	MountAuth(e, authSvc)
 	MountCenter(e, centers, people, authSvc)

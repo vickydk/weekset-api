@@ -5,8 +5,9 @@ this repository (Cursor, Claude Code, Copilot, etc.).
 **CLAUDE.md** and **Cursor rules** only point here — keep substantive
 updates in this file.
 
-These working rules come from STRAOUR. The product does not. Do not copy
-STRAOUR domains (rides, routes, motorcycles, Firebase Auth) into this repo.
+These working rules come from STRAOUR, and so does signing in with
+Firebase. The product does not. Do not copy STRAOUR domains (rides,
+routes, motorcycles) into this repo.
 
 ## Quick orientation
 
@@ -79,7 +80,7 @@ Write the spec for the **Weekset Flutter app** (`weekset` repo), not
 only for backend reviewers:
 
 - `@Summary` + `@Description` must say *when* to call the endpoint,
-  which header to send (`Authorization: Bearer <access token>`), what
+  which header to send (`Authorization: Bearer <Firebase ID token>`), what
   to persist, and how to branch on status.
 - Document every real status the handler returns (`@Success` /
   `@Failure`) using `apierror.ErrorResponse` for errors.
@@ -142,6 +143,7 @@ substantively different from this file, treat that as a stale pointer
 # Release and services
 
 - `api migrate` (or `make migrate`) applies the migrations and stops. Run it as a release step, before the new version starts.
-- Outside development the API refuses to start without a private `JWT_SECRET` of at least 32 characters and the SMTP settings. `.env.example` lists every variable.
-- Firebase is used only to send push alerts. It is never used for sign-in. Without `FIREBASE_CREDENTIALS_FILE` no push is sent, and everything else works.
+- Firebase signs people in and sends push alerts. The API stores no password and issues no token. It checks the Firebase ID token through `port.TokenVerifier`, and never takes a Firebase id or an email from a request body.
+- Outside development the API refuses to start without `FIREBASE_PROJECT_ID`, and with `FIREBASE_AUTH_EMULATOR_HOST`. `.env.example` lists every variable.
+- Without `FIREBASE_CREDENTIALS_FILE` no push is sent, and everything else works.
 - `make swagger` regenerates `docs/`. `TestEveryRouteIsInTheDocs` fails when a route is missing there. `/docs/index.html` is served only in development.

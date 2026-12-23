@@ -113,7 +113,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -135,43 +135,34 @@ const docTemplate = `{
         },
         "/v1/auth/login": {
             "post": {
-                "description": "A wrong email and a wrong password give the same 401. Keep both tokens in secure storage.",
-                "consumes": [
-                    "application/json"
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
                 ],
+                "description": "Call after every Firebase sign-in, with the ID token from getIdToken() in the Authorization header. On 404 ` + "`" + `no_account` + "`" + ` the person is new: let them choose a role, then call signup, trainer-workspaces or fitness-centers. Every other route takes the same header. Firebase renews the token, so read it again before each request.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "Auth"
+                    "Account"
                 ],
-                "summary": "Sign in",
-                "parameters": [
-                    {
-                        "description": "body",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.loginBody"
-                        }
-                    }
-                ],
+                "summary": "Open the account of a signed-in person",
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.sessionResponse"
+                            "$ref": "#/definitions/internal_adapter_http.meResponse"
                         }
                     },
-                    "400": {
-                        "description": "The body or a parameter is not valid",
+                    "401": {
+                        "description": "The Firebase token is missing, expired or false",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
                     },
-                    "401": {
-                        "description": "Renew the session, then try once more",
+                    "404": {
+                        "description": "no_account: signed in, but without a Weekset account",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -181,40 +172,9 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
-                    }
-                }
-            }
-        },
-        "/v1/auth/logout": {
-            "post": {
-                "description": "Remove the phone with DELETE /v1/devices/{id} first. Then delete the stored tokens, whatever this answers.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "Sign out",
-                "parameters": [
-                    {
-                        "description": "body",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.refreshBody"
-                        }
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
                     },
-                    "400": {
-                        "description": "The body or a parameter is not valid",
+                    "503": {
+                        "description": "The token could not be checked. Keep the person signed in and try again",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -222,9 +182,14 @@ const docTemplate = `{
                 }
             }
         },
-        "/v1/auth/password/forgot": {
+        "/v1/auth/signup": {
             "post": {
-                "description": "Always answers 204, so it does not tell whether the account exists.",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Call once, after login answered 404. The email comes from the Firebase token. The account type is a label and opens no menu: a client or a trainer waits for an invite. A trainer who starts alone uses /v1/trainer-workspaces instead.",
                 "consumes": [
                     "application/json"
                 ],
@@ -232,9 +197,9 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Auth"
+                    "Account"
                 ],
-                "summary": "Ask for a reset email",
+                "summary": "Create a Weekset account for a signed-in person",
                 "parameters": [
                     {
                         "description": "body",
@@ -242,133 +207,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.emailBody"
-                        }
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "400": {
-                        "description": "The body or a parameter is not valid",
-                        "schema": {
-                            "$ref": "#/definitions/ErrorResponse"
-                        }
-                    },
-                    "429": {
-                        "description": "Too many tries. Wait a minute",
-                        "schema": {
-                            "$ref": "#/definitions/ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/v1/auth/password/reset": {
-            "post": {
-                "description": "The code works once, for 24 hours. The error code is reset_invalid when it does not. Every phone is signed out.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "Choose a new password with the emailed code",
-                "parameters": [
-                    {
-                        "description": "body",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.resetBody"
-                        }
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "400": {
-                        "description": "The body or a parameter is not valid",
-                        "schema": {
-                            "$ref": "#/definitions/ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/v1/auth/refresh": {
-            "post": {
-                "description": "Call once when a request answers 401. Replace both tokens. On 401 here, sign out. A token works once, so share one renewal between requests.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "Renew the session",
-                "parameters": [
-                    {
-                        "description": "body",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.refreshBody"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.sessionResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "The body or a parameter is not valid",
-                        "schema": {
-                            "$ref": "#/definitions/ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Renew the session, then try once more",
-                        "schema": {
-                            "$ref": "#/definitions/ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/v1/auth/register": {
-            "post": {
-                "description": "Creates the account without a membership. Keep both tokens in secure storage. The role comes from a membership, never from this body.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "Register a client, trainer or manager",
-                "parameters": [
-                    {
-                        "description": "body",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.registerBody"
+                            "$ref": "#/definitions/internal_adapter_http.signupBody"
                         }
                     }
                 ],
@@ -376,23 +215,35 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.sessionResponse"
+                            "$ref": "#/definitions/internal_adapter_http.meResponse"
                         }
                     },
                     "400": {
-                        "description": "The body or a parameter is not valid",
+                        "description": "The body is not valid, or email_needed: the sign-in shares no email",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "The Firebase token is missing, expired or false",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
                     },
                     "409": {
-                        "description": "Something changed meanwhile. Branch on error.code",
+                        "description": "already_registered: call login. email_in_use: another account has this email",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
                     },
                     "429": {
                         "description": "Too many tries. Wait a minute",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The token could not be checked. Try again",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -464,7 +315,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -534,7 +385,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -589,7 +440,7 @@ const docTemplate = `{
                         "description": "No Content"
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -655,7 +506,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -707,7 +558,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -780,7 +631,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -850,7 +701,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -921,7 +772,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -986,7 +837,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1065,7 +916,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1144,7 +995,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1222,7 +1073,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1290,7 +1141,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1361,7 +1212,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1420,7 +1271,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1485,7 +1336,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1550,7 +1401,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1615,7 +1466,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1698,7 +1549,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1763,7 +1614,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1828,7 +1679,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1893,7 +1744,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -1974,7 +1825,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2039,7 +1890,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2116,7 +1967,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2179,7 +2030,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2244,7 +2095,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2309,7 +2160,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2374,7 +2225,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2457,7 +2308,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2522,7 +2373,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2581,7 +2432,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2639,7 +2490,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2707,7 +2558,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2780,7 +2631,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2838,7 +2689,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2908,7 +2759,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -2974,7 +2825,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3073,7 +2924,7 @@ const docTemplate = `{
                         "description": "No Content"
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3125,7 +2976,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3184,7 +3035,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3243,7 +3094,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3320,7 +3171,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3399,7 +3250,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3458,7 +3309,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3524,7 +3375,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3583,7 +3434,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3658,7 +3509,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3712,7 +3563,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3784,7 +3635,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3833,7 +3684,7 @@ const docTemplate = `{
                         "description": "No Content"
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3885,7 +3736,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3895,7 +3746,12 @@ const docTemplate = `{
         },
         "/v1/fitness-centers": {
             "post": {
-                "description": "Creates the center account, the center and the first branch. Keep both tokens in secure storage.",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Call after a Firebase sign-in that has no Weekset account yet, with the Firebase ID token. Creates the center account, the center and the first branch.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3921,23 +3777,35 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.sessionResponse"
+                            "$ref": "#/definitions/internal_adapter_http.meResponse"
                         }
                     },
                     "400": {
-                        "description": "The body or a parameter is not valid",
+                        "description": "The body is not valid, or email_needed: the sign-in shares no email",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "The Firebase token is missing, expired or false",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
                     },
                     "409": {
-                        "description": "Something changed meanwhile. Branch on error.code",
+                        "description": "already_registered: call login. email_in_use: another account has this email",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
                     },
                     "429": {
                         "description": "Too many tries. Wait a minute",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The token could not be checked. Try again",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3995,7 +3863,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4071,7 +3939,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4129,7 +3997,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4205,7 +4073,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4317,7 +4185,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4363,7 +4231,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4405,67 +4273,7 @@ const docTemplate = `{
                         "description": "No Content"
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
-                        "schema": {
-                            "$ref": "#/definitions/ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/v1/me/password": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Every phone is signed out, so sign in again. The code wrong_password means the current password does not match.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Account"
-                ],
-                "summary": "Change the password",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "The selected center, for a person with more than one",
-                        "name": "X-Weekset-Center",
-                        "in": "header"
-                    },
-                    {
-                        "type": "string",
-                        "description": "The selected branch, for a manager or the center account",
-                        "name": "X-Weekset-Branch",
-                        "in": "header"
-                    },
-                    {
-                        "description": "body",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.passwordBody"
-                        }
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "400": {
-                        "description": "The body or a parameter is not valid",
-                        "schema": {
-                            "$ref": "#/definitions/ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4513,7 +4321,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4577,7 +4385,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4623,7 +4431,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4678,7 +4486,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4730,7 +4538,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4785,7 +4593,7 @@ const docTemplate = `{
                         "description": "No Content"
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4868,7 +4676,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4953,7 +4761,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5018,7 +4826,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5073,7 +4881,7 @@ const docTemplate = `{
                         "description": "No Content"
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5134,7 +4942,7 @@ const docTemplate = `{
                         "description": "No Content"
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5192,7 +5000,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5251,7 +5059,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5315,7 +5123,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5367,7 +5175,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5435,7 +5243,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5505,7 +5313,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5573,7 +5381,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5645,7 +5453,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5703,7 +5511,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5755,7 +5563,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5814,7 +5622,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5889,7 +5697,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5967,7 +5775,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -5983,7 +5791,12 @@ const docTemplate = `{
         },
         "/v1/trainer-workspaces": {
             "post": {
-                "description": "Creates the account, a workplace and the membership together. Take the time zone from the phone. Keep both tokens in secure storage.",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Call after a Firebase sign-in that has no Weekset account yet, with the Firebase ID token. Creates the account, a workplace and the membership together. Take the time zone from the phone.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6009,23 +5822,35 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/internal_adapter_http.sessionResponse"
+                            "$ref": "#/definitions/internal_adapter_http.meResponse"
                         }
                     },
                     "400": {
-                        "description": "The body or a parameter is not valid",
+                        "description": "The body is not valid, or email_needed: the sign-in shares no email",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "The Firebase token is missing, expired or false",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
                     },
                     "409": {
-                        "description": "Something changed meanwhile. Branch on error.code",
+                        "description": "already_registered: call login. email_in_use: another account has this email",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
                     },
                     "429": {
                         "description": "Too many tries. Wait a minute",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The token could not be checked. Try again",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -6071,7 +5896,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -6139,7 +5964,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -6185,7 +6010,7 @@ const docTemplate = `{
                         "description": "No Content"
                     },
                     "401": {
-                        "description": "Renew the session, then try once more",
+                        "description": "Get a new Firebase ID token, then try once more",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -6360,15 +6185,6 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_adapter_http.emailBody": {
-            "type": "object",
-            "properties": {
-                "email": {
-                    "type": "string",
-                    "example": "maya@example.com"
-                }
-            }
-        },
         "internal_adapter_http.entryBody": {
             "type": "object",
             "properties": {
@@ -6471,19 +6287,6 @@ const docTemplate = `{
                 "unit": {
                     "type": "string",
                     "example": "kg"
-                }
-            }
-        },
-        "internal_adapter_http.loginBody": {
-            "type": "object",
-            "properties": {
-                "email": {
-                    "type": "string",
-                    "example": "maya@example.com"
-                },
-                "password": {
-                    "type": "string",
-                    "example": "a long password"
                 }
             }
         },
@@ -6609,30 +6412,9 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Maya"
                 },
-                "email": {
-                    "type": "string",
-                    "example": "maya@example.com"
-                },
-                "password": {
-                    "type": "string",
-                    "example": "a long password"
-                },
                 "timezone": {
                     "type": "string",
                     "example": "Asia/Jakarta"
-                }
-            }
-        },
-        "internal_adapter_http.passwordBody": {
-            "type": "object",
-            "properties": {
-                "current_password": {
-                    "type": "string",
-                    "example": "a long password"
-                },
-                "new_password": {
-                    "type": "string",
-                    "example": "another long password"
                 }
             }
         },
@@ -6666,55 +6448,12 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_adapter_http.refreshBody": {
-            "type": "object",
-            "properties": {
-                "refresh_token": {
-                    "type": "string",
-                    "example": "opaque"
-                }
-            }
-        },
-        "internal_adapter_http.registerBody": {
-            "type": "object",
-            "properties": {
-                "account_type": {
-                    "type": "string",
-                    "example": "client"
-                },
-                "display_name": {
-                    "type": "string",
-                    "example": "Maya"
-                },
-                "email": {
-                    "type": "string",
-                    "example": "maya@example.com"
-                },
-                "password": {
-                    "type": "string",
-                    "example": "a long password"
-                }
-            }
-        },
         "internal_adapter_http.reportBody": {
             "type": "object",
             "properties": {
                 "note": {
                     "type": "string",
                     "example": "I did not train that day"
-                }
-            }
-        },
-        "internal_adapter_http.resetBody": {
-            "type": "object",
-            "properties": {
-                "password": {
-                    "type": "string",
-                    "example": "a long password"
-                },
-                "token": {
-                    "type": "string",
-                    "example": "opaque"
                 }
             }
         },
@@ -6769,45 +6508,6 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_adapter_http.sessionResponse": {
-            "type": "object",
-            "properties": {
-                "access_token": {
-                    "type": "string",
-                    "example": "jwt"
-                },
-                "account_type": {
-                    "type": "string",
-                    "example": "client"
-                },
-                "display_name": {
-                    "type": "string",
-                    "example": "Maya"
-                },
-                "email": {
-                    "type": "string",
-                    "example": "maya@example.com"
-                },
-                "expires_in": {
-                    "type": "integer",
-                    "example": 900
-                },
-                "id": {
-                    "type": "string",
-                    "example": "00000000-0000-4000-8000-0000000000c1"
-                },
-                "memberships": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/internal_adapter_http.membershipDTO"
-                    }
-                },
-                "refresh_token": {
-                    "type": "string",
-                    "example": "opaque"
-                }
-            }
-        },
         "internal_adapter_http.settingsBody": {
             "type": "object",
             "properties": {
@@ -6822,6 +6522,19 @@ const docTemplate = `{
                 "requests": {
                     "type": "boolean",
                     "example": true
+                }
+            }
+        },
+        "internal_adapter_http.signupBody": {
+            "type": "object",
+            "properties": {
+                "account_type": {
+                    "type": "string",
+                    "example": "client"
+                },
+                "display_name": {
+                    "type": "string",
+                    "example": "Maya"
                 }
             }
         },
@@ -6952,14 +6665,6 @@ const docTemplate = `{
                 "display_name": {
                     "type": "string",
                     "example": "Maya"
-                },
-                "email": {
-                    "type": "string",
-                    "example": "maya@example.com"
-                },
-                "password": {
-                    "type": "string",
-                    "example": "a long password"
                 },
                 "timezone": {
                     "type": "string",

@@ -11,7 +11,6 @@ import (
 
 	"github.com/vickydk/weekset-api/internal/domain/membership"
 	"github.com/vickydk/weekset-api/internal/domain/user"
-	"github.com/vickydk/weekset-api/internal/platform/password"
 	"github.com/vickydk/weekset-api/internal/port"
 	authuc "github.com/vickydk/weekset-api/internal/usecase/auth"
 )
@@ -22,14 +21,13 @@ type Service struct {
 	Workspaces port.WorkspaceStore
 	Users      port.UserRepository
 	Auth       *authuc.Service
-	Hasher     password.Hasher
 	Now        func() time.Time
 }
 
-// OpenInput is the public center registration.
+// OpenInput is a new center or a trainer's own workspace. The email comes from
+// the sign-in token.
 type OpenInput struct {
-	Email       string
-	Password    string
+	IDToken     string
 	DisplayName string
 	CenterName  string
 	BranchName  string
@@ -37,29 +35,29 @@ type OpenInput struct {
 }
 
 // Open creates the user, the center, the first branch, and the super-admin membership.
-func (s *Service) Open(ctx context.Context, in OpenInput) (authuc.Session, error) {
+func (s *Service) Open(ctx context.Context, in OpenInput) (authuc.Profile, error) {
 	return s.open(ctx, in, s.Centers.CreateCenter)
 }
 
 // OpenWorkspace creates a trainer who works without a club. They own a small
 // center with one branch and train there.
-func (s *Service) OpenWorkspace(ctx context.Context, in OpenInput) (authuc.Session, error) {
+func (s *Service) OpenWorkspace(ctx context.Context, in OpenInput) (authuc.Profile, error) {
 	return s.open(ctx, in, s.Workspaces.CreateWorkspace)
 }
 
-func (s *Service) open(ctx context.Context, in OpenInput, create func(context.Context, port.CenterDraft) error) (authuc.Session, error) {
+func (s *Service) open(ctx context.Context, in OpenInput, create func(context.Context, port.CenterDraft) error) (authuc.Profile, error) {
 	if _, err := time.LoadLocation(in.Timezone); err != nil {
-		return authuc.Session{}, fmt.Errorf("timezone")
+		return authuc.Profile{}, fmt.Errorf("timezone")
 	}
-	hash, err := s.Hasher.Hash(in.Password)
+	person, err := s.Auth.Newcomer(ctx, in.IDToken)
 	if err != nil {
-		return authuc.Session{}, err
+		return authuc.Profile{}, err
 	}
-	email := strings.ToLower(strings.TrimSpace(in.Email))
+	userID := newID()
 	err = create(ctx, port.CenterDraft{
-		UserID:       newID(),
-		Email:        email,
-		PasswordHash: hash,
+		UserID:       userID,
+		Email:        person.Email,
+		FirebaseID:   person.FirebaseID,
 		DisplayName:  strings.TrimSpace(in.DisplayName),
 		CenterID:     newID(),
 		CenterName:   strings.TrimSpace(in.CenterName),
@@ -69,9 +67,9 @@ func (s *Service) open(ctx context.Context, in OpenInput, create func(context.Co
 		MembershipID: newID(),
 	})
 	if err != nil {
-		return authuc.Session{}, err
+		return authuc.Profile{}, err
 	}
-	return s.Auth.StartSession(ctx, email)
+	return s.Auth.Me(ctx, userID)
 }
 
 // AddBranch creates a branch for the caller's center.

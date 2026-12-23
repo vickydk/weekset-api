@@ -71,7 +71,7 @@ func (b exceptionBody) Validate() error {
 //	@Param       body body templateBody true "body"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Router      /v1/availability/template [put]
 func (h availabilityHandler) replace(c echo.Context) error {
@@ -105,7 +105,7 @@ func (h availabilityHandler) replace(c echo.Context) error {
 //	@Param       body body exceptionBody true "body"
 //	@Success     201 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Router      /v1/availability/exceptions [post]
 func (h availabilityHandler) close(c echo.Context) error {
@@ -131,7 +131,7 @@ func (h availabilityHandler) close(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     204
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/availability/exceptions/{id} [delete]
 func (h availabilityHandler) reopen(c echo.Context) error {
@@ -156,7 +156,7 @@ func (h availabilityHandler) reopen(c echo.Context) error {
 //	@Param       trainer_id query string false "trainer_id"
 //	@Success     200 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/availability [get]
 func (h availabilityHandler) hours(c echo.Context) error {

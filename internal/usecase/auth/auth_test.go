@@ -3,128 +3,132 @@ package auth
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/vickydk/weekset-api/internal/adapter/memory"
 	"github.com/vickydk/weekset-api/internal/domain/user"
-	"github.com/vickydk/weekset-api/internal/platform/password"
-	"github.com/vickydk/weekset-api/internal/platform/token"
+	"github.com/vickydk/weekset-api/internal/port"
 )
 
-func TestRegisterReturnsTokensAndNoMembership(t *testing.T) {
+func TestAPersonSignsUpOnceAndThenLogsIn(t *testing.T) {
+	ctx := context.Background()
 	svc, _ := newService()
-	session, err := svc.Register(context.Background(), RegisterInput{
-		Email:       "Maya@Harbor.club",
-		Password:    "long-enough",
-		DisplayName: "Maya",
-		AccountType: user.AccountClient,
-	})
+
+	_, err := svc.Login(ctx, "maya")
+	assert.ErrorIs(t, err, user.ErrNoAccount)
+
+	created, err := svc.Signup(ctx, SignupInput{IDToken: "maya", DisplayName: " Maya ", AccountType: user.AccountClient})
 	require.NoError(t, err)
-	assert.NotEmpty(t, session.AccessToken)
-	assert.NotEmpty(t, session.RefreshToken)
-	assert.Equal(t, 900, session.ExpiresIn)
-	assert.Equal(t, "maya@harbor.club", session.Profile.Email)
-	assert.Empty(t, session.Profile.Memberships)
-	assert.Equal(t, user.AccountClient, session.Profile.AccountType)
+	assert.Equal(t, "maya@harbor.club", created.Email, "the email comes from the token")
+	assert.Equal(t, "Maya", created.DisplayName)
+	assert.Empty(t, created.Memberships)
+
+	again, err := svc.Login(ctx, "maya")
+	require.NoError(t, err)
+	assert.Equal(t, created, again)
+	id, err := svc.Subject(ctx, "maya")
+	require.NoError(t, err)
+	assert.Equal(t, created.ID, id)
+
+	_, err = svc.Signup(ctx, SignupInput{IDToken: "maya", DisplayName: "Maya", AccountType: user.AccountTrainer})
+	assert.ErrorIs(t, err, user.ErrAlreadyRegistered)
 }
 
-func TestRegisterRejectsACenterAccount(t *testing.T) {
-	svc, _ := newService()
-	_, err := svc.Register(context.Background(), RegisterInput{
-		Email:       "ada@harbor.club",
-		Password:    "long-enough",
-		DisplayName: "Ada",
-		AccountType: user.AccountCenter,
-	})
-	require.Error(t, err)
+func TestSignupRefuses(t *testing.T) {
+	for name, tc := range map[string]struct {
+		token string
+		kind  user.AccountType
+		want  error
+	}{
+		"a false token":          {"forged", user.AccountClient, user.ErrUnauthorized},
+		"no answer from Google":  {"unreachable", user.AccountClient, user.ErrSignInUnavailable},
+		"a sign-in with no mail": {"nomail", user.AccountClient, user.ErrNoEmail},
+		"a center account":       {"maya", user.AccountCenter, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, _ := newService()
+			_, err := svc.Signup(context.Background(), SignupInput{IDToken: tc.token, DisplayName: "Maya", AccountType: tc.kind})
+			require.Error(t, err)
+			if tc.want != nil {
+				assert.ErrorIs(t, err, tc.want)
+			}
+		})
+	}
 }
 
-func TestDuplicateEmailConflicts(t *testing.T) {
+func TestTwoSignInsCannotShareAnEmail(t *testing.T) {
+	ctx := context.Background()
 	svc, _ := newService()
-	in := RegisterInput{Email: "maya@harbor.club", Password: "long-enough", DisplayName: "Maya", AccountType: user.AccountTrainer}
-	_, err := svc.Register(context.Background(), in)
+	_, err := svc.Signup(ctx, SignupInput{IDToken: "maya", DisplayName: "Maya", AccountType: user.AccountClient})
 	require.NoError(t, err)
-	_, err = svc.Register(context.Background(), in)
+	_, err = svc.Signup(ctx, SignupInput{IDToken: "other-maya", DisplayName: "Maya", AccountType: user.AccountClient})
 	assert.ErrorIs(t, err, user.ErrEmailInUse)
+	_, err = svc.Login(ctx, "other-maya")
+	assert.ErrorIs(t, err, user.ErrNoAccount, "a confirmed email does not open an account with another sign-in")
 }
 
-func TestLoginHidesUnknownAndWrongPassword(t *testing.T) {
-	svc, _ := newService()
-	_, err := svc.Register(context.Background(), RegisterInput{
-		Email: "maya@harbor.club", Password: "long-enough", DisplayName: "Maya", AccountType: user.AccountManager,
-	})
-	require.NoError(t, err)
-
-	_, unknown := svc.Login(context.Background(), "missing@harbor.club", "long-enough")
-	_, wrong := svc.Login(context.Background(), "maya@harbor.club", "not-the-password")
-	assert.ErrorIs(t, unknown, user.ErrUnauthorized)
-	assert.ErrorIs(t, wrong, user.ErrUnauthorized)
-	assert.Equal(t, unknown.Error(), wrong.Error())
-}
-
-func TestRefreshReuseRevokesTheFamily(t *testing.T) {
-	svc, _ := newService()
-	first, err := svc.Register(context.Background(), RegisterInput{
-		Email: "maya@harbor.club", Password: "long-enough", DisplayName: "Maya", AccountType: user.AccountClient,
-	})
-	require.NoError(t, err)
-	second, err := svc.Refresh(context.Background(), first.RefreshToken)
-	require.NoError(t, err)
-	assert.NotEqual(t, first.RefreshToken, second.RefreshToken)
-
-	_, err = svc.Refresh(context.Background(), first.RefreshToken)
-	assert.ErrorIs(t, err, user.ErrUnauthorized)
-	_, err = svc.Refresh(context.Background(), second.RefreshToken)
-	assert.ErrorIs(t, err, user.ErrUnauthorized)
-}
-
-func TestForgotDoesNotRevealAMissingEmail(t *testing.T) {
-	svc, _ := newService()
-	require.NoError(t, svc.Forgot(context.Background(), "missing@harbor.club"))
-}
-
-func TestResetRevokesRefreshTokens(t *testing.T) {
+func TestAnOldAccountNeedsAConfirmedEmail(t *testing.T) {
+	ctx := context.Background()
 	svc, store := newService()
-	session, err := svc.Register(context.Background(), RegisterInput{
-		Email: "maya@harbor.club", Password: "long-enough", DisplayName: "Maya", AccountType: user.AccountClient,
-	})
+	require.NoError(t, store.Create(ctx, user.User{ID: "old", Email: "maya@harbor.club", DisplayName: "Maya", AccountType: user.AccountClient}))
+
+	_, err := svc.Login(ctx, "maya")
+	assert.ErrorIs(t, err, user.ErrNoAccount, "anybody can type an email")
+	_, err = svc.Signup(ctx, SignupInput{IDToken: "maya", DisplayName: "Maya", AccountType: user.AccountClient})
+	assert.ErrorIs(t, err, user.ErrEmailInUse)
+
+	found, err := svc.Login(ctx, "other-maya")
 	require.NoError(t, err)
-	require.NoError(t, svc.Forgot(context.Background(), "maya@harbor.club"))
-	require.NoError(t, svc.ResetPassword(context.Background(), store.LastResetToken(), "another-long"))
-	_, err = svc.Refresh(context.Background(), session.RefreshToken)
-	assert.ErrorIs(t, err, user.ErrUnauthorized)
-	_, err = svc.Login(context.Background(), "maya@harbor.club", "another-long")
-	assert.NoError(t, err)
+	assert.Equal(t, "old", found.ID)
+	id, err := svc.Subject(ctx, "other-maya")
+	require.NoError(t, err)
+	assert.Equal(t, "old", id)
+}
+
+func TestARequestNeedsAnAccount(t *testing.T) {
+	svc, _ := newService()
+	for token, want := range map[string]error{
+		"": user.ErrUnauthorized, "forged": user.ErrUnauthorized, "maya": user.ErrUnauthorized, "unreachable": user.ErrSignInUnavailable,
+	} {
+		_, err := svc.Subject(context.Background(), token)
+		assert.ErrorIs(t, err, want, token)
+	}
+}
+
+func TestRenameChangesOnlyTheCallersName(t *testing.T) {
+	ctx := context.Background()
+	svc, store := newService()
+	created, err := svc.Signup(ctx, SignupInput{IDToken: "maya", DisplayName: "Maya", AccountType: user.AccountClient})
+	require.NoError(t, err)
+	require.NoError(t, svc.Rename(ctx, created.ID, "  Maya Chen "))
+	account, err := store.FindByID(ctx, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Maya Chen", account.DisplayName)
+	assert.Equal(t, "maya@harbor.club", account.Email)
+	assert.ErrorIs(t, svc.Rename(ctx, "nobody", "X"), user.ErrUnauthorized)
+}
+
+// tokens stands in for Firebase.
+type tokens map[string]port.Identity
+
+func (t tokens) Verify(_ context.Context, token string) (port.Identity, error) {
+	if token == "unreachable" {
+		return port.Identity{}, user.ErrSignInUnavailable
+	}
+	person, ok := t[token]
+	if !ok {
+		return port.Identity{}, user.ErrUnauthorized
+	}
+	return person, nil
 }
 
 func newService() (*Service, *memory.Store) {
 	store := memory.NewStore()
-	hasher := password.Hasher{Time: 1, Memory: 8 * 1024, Threads: 1, KeyLen: 16}
-	svc := &Service{
-		Users:  store,
-		Tokens: store,
-		Resets: store,
-		Mailer: store,
-		Hasher: hasher,
-		Issuer: token.Issuer{Secret: []byte("test-secret"), TTL: accessTTL},
-		Now:    func() time.Time { return time.Date(2026, 11, 24, 6, 0, 0, 0, time.UTC) },
-	}
-	return svc, store
-}
-
-func TestRenameChangesOnlyTheCallersName(t *testing.T) {
-	svc, store := newService()
-	session, err := svc.Register(context.Background(), RegisterInput{
-		Email: "maya@harbor.club", Password: "long-enough", DisplayName: "Maya", AccountType: user.AccountClient,
-	})
-	require.NoError(t, err)
-	require.NoError(t, svc.Rename(context.Background(), session.Profile.ID, "  Maya Chen "))
-	account, err := store.FindByID(context.Background(), session.Profile.ID)
-	require.NoError(t, err)
-	assert.Equal(t, "Maya Chen", account.DisplayName)
-	assert.Equal(t, "maya@harbor.club", account.Email)
-	assert.ErrorIs(t, svc.Rename(context.Background(), "nobody", "X"), user.ErrUnauthorized)
+	return &Service{Users: store, Verifier: tokens{
+		"maya":       {FirebaseID: "fb-maya", Email: "Maya@Harbor.club"},
+		"other-maya": {FirebaseID: "fb-other", Email: "maya@harbor.club", EmailVerified: true},
+		"nomail":     {FirebaseID: "fb-nomail"},
+	}}, store
 }

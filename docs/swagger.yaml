@@ -107,12 +107,6 @@ definitions:
         example: Maya
         type: string
     type: object
-  internal_adapter_http.emailBody:
-    properties:
-      email:
-        example: maya@example.com
-        type: string
-    type: object
   internal_adapter_http.entryBody:
     properties:
       delta:
@@ -186,15 +180,6 @@ definitions:
         type: integer
       unit:
         example: kg
-        type: string
-    type: object
-  internal_adapter_http.loginBody:
-    properties:
-      email:
-        example: maya@example.com
-        type: string
-      password:
-        example: a long password
         type: string
     type: object
   internal_adapter_http.meResponse:
@@ -283,23 +268,8 @@ definitions:
       display_name:
         example: Maya
         type: string
-      email:
-        example: maya@example.com
-        type: string
-      password:
-        example: a long password
-        type: string
       timezone:
         example: Asia/Jakarta
-        type: string
-    type: object
-  internal_adapter_http.passwordBody:
-    properties:
-      current_password:
-        example: a long password
-        type: string
-      new_password:
-        example: another long password
         type: string
     type: object
   internal_adapter_http.policyBody:
@@ -323,40 +293,10 @@ definitions:
         example: Left knee
         type: string
     type: object
-  internal_adapter_http.refreshBody:
-    properties:
-      refresh_token:
-        example: opaque
-        type: string
-    type: object
-  internal_adapter_http.registerBody:
-    properties:
-      account_type:
-        example: client
-        type: string
-      display_name:
-        example: Maya
-        type: string
-      email:
-        example: maya@example.com
-        type: string
-      password:
-        example: a long password
-        type: string
-    type: object
   internal_adapter_http.reportBody:
     properties:
       note:
         example: I did not train that day
-        type: string
-    type: object
-  internal_adapter_http.resetBody:
-    properties:
-      password:
-        example: a long password
-        type: string
-      token:
-        example: opaque
         type: string
     type: object
   internal_adapter_http.resultBody:
@@ -394,34 +334,6 @@ definitions:
         example: 5
         type: integer
     type: object
-  internal_adapter_http.sessionResponse:
-    properties:
-      access_token:
-        example: jwt
-        type: string
-      account_type:
-        example: client
-        type: string
-      display_name:
-        example: Maya
-        type: string
-      email:
-        example: maya@example.com
-        type: string
-      expires_in:
-        example: 900
-        type: integer
-      id:
-        example: 00000000-0000-4000-8000-0000000000c1
-        type: string
-      memberships:
-        items:
-          $ref: '#/definitions/internal_adapter_http.membershipDTO'
-        type: array
-      refresh_token:
-        example: opaque
-        type: string
-    type: object
   internal_adapter_http.settingsBody:
     properties:
       changes:
@@ -433,6 +345,15 @@ definitions:
       requests:
         example: true
         type: boolean
+    type: object
+  internal_adapter_http.signupBody:
+    properties:
+      account_type:
+        example: client
+        type: string
+      display_name:
+        example: Maya
+        type: string
     type: object
   internal_adapter_http.skipBody:
     properties:
@@ -524,12 +445,6 @@ definitions:
       display_name:
         example: Maya
         type: string
-      email:
-        example: maya@example.com
-        type: string
-      password:
-        example: a long password
-        type: string
       timezone:
         example: Asia/Jakarta
         type: string
@@ -606,7 +521,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -624,183 +539,89 @@ paths:
       - People
   /v1/auth/login:
     post:
-      consumes:
-      - application/json
-      description: A wrong email and a wrong password give the same 401. Keep both
-        tokens in secure storage.
-      parameters:
-      - description: body
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_adapter_http.loginBody'
+      description: 'Call after every Firebase sign-in, with the ID token from getIdToken()
+        in the Authorization header. On 404 `no_account` the person is new: let them
+        choose a role, then call signup, trainer-workspaces or fitness-centers. Every
+        other route takes the same header. Firebase renews the token, so read it again
+        before each request.'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/internal_adapter_http.sessionResponse'
-        "400":
-          description: The body or a parameter is not valid
+            $ref: '#/definitions/internal_adapter_http.meResponse'
+        "401":
+          description: The Firebase token is missing, expired or false
           schema:
             $ref: '#/definitions/ErrorResponse'
-        "401":
-          description: Renew the session, then try once more
+        "404":
+          description: 'no_account: signed in, but without a Weekset account'
           schema:
             $ref: '#/definitions/ErrorResponse'
         "429":
           description: Too many tries. Wait a minute
           schema:
             $ref: '#/definitions/ErrorResponse'
-      summary: Sign in
+        "503":
+          description: The token could not be checked. Keep the person signed in and
+            try again
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Open the account of a signed-in person
       tags:
-      - Auth
-  /v1/auth/logout:
+      - Account
+  /v1/auth/signup:
     post:
       consumes:
       - application/json
-      description: Remove the phone with DELETE /v1/devices/{id} first. Then delete
-        the stored tokens, whatever this answers.
+      description: 'Call once, after login answered 404. The email comes from the
+        Firebase token. The account type is a label and opens no menu: a client or
+        a trainer waits for an invite. A trainer who starts alone uses /v1/trainer-workspaces
+        instead.'
       parameters:
       - description: body
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/internal_adapter_http.refreshBody'
-      produces:
-      - application/json
-      responses:
-        "204":
-          description: No Content
-        "400":
-          description: The body or a parameter is not valid
-          schema:
-            $ref: '#/definitions/ErrorResponse'
-      summary: Sign out
-      tags:
-      - Auth
-  /v1/auth/password/forgot:
-    post:
-      consumes:
-      - application/json
-      description: Always answers 204, so it does not tell whether the account exists.
-      parameters:
-      - description: body
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_adapter_http.emailBody'
-      produces:
-      - application/json
-      responses:
-        "204":
-          description: No Content
-        "400":
-          description: The body or a parameter is not valid
-          schema:
-            $ref: '#/definitions/ErrorResponse'
-        "429":
-          description: Too many tries. Wait a minute
-          schema:
-            $ref: '#/definitions/ErrorResponse'
-      summary: Ask for a reset email
-      tags:
-      - Auth
-  /v1/auth/password/reset:
-    post:
-      consumes:
-      - application/json
-      description: The code works once, for 24 hours. The error code is reset_invalid
-        when it does not. Every phone is signed out.
-      parameters:
-      - description: body
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_adapter_http.resetBody'
-      produces:
-      - application/json
-      responses:
-        "204":
-          description: No Content
-        "400":
-          description: The body or a parameter is not valid
-          schema:
-            $ref: '#/definitions/ErrorResponse'
-      summary: Choose a new password with the emailed code
-      tags:
-      - Auth
-  /v1/auth/refresh:
-    post:
-      consumes:
-      - application/json
-      description: Call once when a request answers 401. Replace both tokens. On 401
-        here, sign out. A token works once, so share one renewal between requests.
-      parameters:
-      - description: body
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_adapter_http.refreshBody'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/internal_adapter_http.sessionResponse'
-        "400":
-          description: The body or a parameter is not valid
-          schema:
-            $ref: '#/definitions/ErrorResponse'
-        "401":
-          description: Renew the session, then try once more
-          schema:
-            $ref: '#/definitions/ErrorResponse'
-      summary: Renew the session
-      tags:
-      - Auth
-  /v1/auth/register:
-    post:
-      consumes:
-      - application/json
-      description: Creates the account without a membership. Keep both tokens in secure
-        storage. The role comes from a membership, never from this body.
-      parameters:
-      - description: body
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_adapter_http.registerBody'
+          $ref: '#/definitions/internal_adapter_http.signupBody'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/internal_adapter_http.sessionResponse'
+            $ref: '#/definitions/internal_adapter_http.meResponse'
         "400":
-          description: The body or a parameter is not valid
+          description: 'The body is not valid, or email_needed: the sign-in shares
+            no email'
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: The Firebase token is missing, expired or false
           schema:
             $ref: '#/definitions/ErrorResponse'
         "409":
-          description: Something changed meanwhile. Branch on error.code
+          description: 'already_registered: call login. email_in_use: another account
+            has this email'
           schema:
             $ref: '#/definitions/ErrorResponse'
         "429":
           description: Too many tries. Wait a minute
           schema:
             $ref: '#/definitions/ErrorResponse'
-      summary: Register a client, trainer or manager
+        "503":
+          description: The token could not be checked. Try again
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a Weekset account for a signed-in person
       tags:
-      - Auth
+      - Account
   /v1/availability:
     get:
       description: A client reads the hours of the assigned trainer. An hour that
@@ -841,7 +662,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -886,7 +707,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -921,7 +742,7 @@ paths:
         "204":
           description: No Content
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -964,7 +785,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -998,7 +819,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1046,7 +867,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1093,7 +914,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -1139,7 +960,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1181,7 +1002,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1232,7 +1053,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1283,7 +1104,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1335,7 +1156,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -1380,7 +1201,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -1427,7 +1248,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1466,7 +1287,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1509,7 +1330,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1554,7 +1375,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1597,7 +1418,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1652,7 +1473,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1695,7 +1516,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1738,7 +1559,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1781,7 +1602,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -1836,7 +1657,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1879,7 +1700,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1920,7 +1741,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -1976,7 +1797,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2021,7 +1842,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2066,7 +1887,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2111,7 +1932,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2166,7 +1987,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2209,7 +2030,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2250,7 +2071,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2287,7 +2108,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -2331,7 +2152,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -2378,7 +2199,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -2415,7 +2236,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2461,7 +2282,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2496,7 +2317,7 @@ paths:
         "204":
           description: No Content
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2539,7 +2360,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "409":
@@ -2602,7 +2423,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2640,7 +2461,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2679,7 +2500,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2729,7 +2550,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2780,7 +2601,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2818,7 +2639,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2862,7 +2683,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2901,7 +2722,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2951,7 +2772,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -2986,7 +2807,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "429":
@@ -3033,7 +2854,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
       security:
@@ -3064,7 +2885,7 @@ paths:
         "204":
           description: No Content
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -3098,7 +2919,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
       security:
@@ -3136,7 +2957,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -3151,8 +2972,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates the center account, the center and the first branch. Keep
-        both tokens in secure storage.
+      description: Call after a Firebase sign-in that has no Weekset account yet,
+        with the Firebase ID token. Creates the center account, the center and the
+        first branch.
       parameters:
       - description: body
         in: body
@@ -3166,19 +2988,31 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/internal_adapter_http.sessionResponse'
+            $ref: '#/definitions/internal_adapter_http.meResponse'
         "400":
-          description: The body or a parameter is not valid
+          description: 'The body is not valid, or email_needed: the sign-in shares
+            no email'
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: The Firebase token is missing, expired or false
           schema:
             $ref: '#/definitions/ErrorResponse'
         "409":
-          description: Something changed meanwhile. Branch on error.code
+          description: 'already_registered: call login. email_in_use: another account
+            has this email'
           schema:
             $ref: '#/definitions/ErrorResponse'
         "429":
           description: Too many tries. Wait a minute
           schema:
             $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: The token could not be checked. Try again
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Open a fitness center
       tags:
       - Center
@@ -3220,7 +3054,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -3258,7 +3092,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -3307,7 +3141,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -3381,7 +3215,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_adapter_http.meResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
       security:
@@ -3410,7 +3244,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
       security:
@@ -3437,51 +3271,12 @@ paths:
         "204":
           description: No Content
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
       security:
       - BearerAuth: []
       summary: Ask to delete the account
-      tags:
-      - Account
-  /v1/me/password:
-    post:
-      consumes:
-      - application/json
-      description: Every phone is signed out, so sign in again. The code wrong_password
-        means the current password does not match.
-      parameters:
-      - description: The selected center, for a person with more than one
-        in: header
-        name: X-Weekset-Center
-        type: string
-      - description: The selected branch, for a manager or the center account
-        in: header
-        name: X-Weekset-Branch
-        type: string
-      - description: body
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_adapter_http.passwordBody'
-      produces:
-      - application/json
-      responses:
-        "204":
-          description: No Content
-        "400":
-          description: The body or a parameter is not valid
-          schema:
-            $ref: '#/definitions/ErrorResponse'
-        "401":
-          description: Renew the session, then try once more
-          schema:
-            $ref: '#/definitions/ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Change the password
       tags:
       - Account
   /v1/notification-settings:
@@ -3506,7 +3301,7 @@ paths:
               type: boolean
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
       security:
@@ -3547,7 +3342,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
       security:
@@ -3576,7 +3371,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
       security:
@@ -3611,7 +3406,7 @@ paths:
               type: string
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -3644,7 +3439,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -3680,7 +3475,7 @@ paths:
         "204":
           description: No Content
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -3734,7 +3529,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -3792,7 +3587,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -3834,7 +3629,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -3869,7 +3664,7 @@ paths:
         "204":
           description: No Content
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -3908,7 +3703,7 @@ paths:
         "204":
           description: No Content
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -3945,7 +3740,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -3984,7 +3779,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -4027,7 +3822,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -4060,7 +3855,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -4104,7 +3899,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -4148,7 +3943,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -4196,7 +3991,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -4241,7 +4036,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -4283,7 +4078,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -4333,7 +4128,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -4370,7 +4165,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -4403,7 +4198,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -4451,7 +4246,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "403":
@@ -4467,8 +4262,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates the account, a workplace and the membership together. Take
-        the time zone from the phone. Keep both tokens in secure storage.
+      description: Call after a Firebase sign-in that has no Weekset account yet,
+        with the Firebase ID token. Creates the account, a workplace and the membership
+        together. Take the time zone from the phone.
       parameters:
       - description: body
         in: body
@@ -4482,19 +4278,31 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/internal_adapter_http.sessionResponse'
+            $ref: '#/definitions/internal_adapter_http.meResponse'
         "400":
-          description: The body or a parameter is not valid
+          description: 'The body is not valid, or email_needed: the sign-in shares
+            no email'
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: The Firebase token is missing, expired or false
           schema:
             $ref: '#/definitions/ErrorResponse'
         "409":
-          description: Something changed meanwhile. Branch on error.code
+          description: 'already_registered: call login. email_in_use: another account
+            has this email'
           schema:
             $ref: '#/definitions/ErrorResponse'
         "429":
           description: Too many tries. Wait a minute
           schema:
             $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: The token could not be checked. Try again
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Start as a trainer without a club
       tags:
       - Clients
@@ -4516,7 +4324,7 @@ paths:
         "204":
           description: No Content
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -4549,7 +4357,7 @@ paths:
             additionalProperties: true
             type: object
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":
@@ -4594,7 +4402,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
         "401":
-          description: Renew the session, then try once more
+          description: Get a new Firebase ID token, then try once more
           schema:
             $ref: '#/definitions/ErrorResponse'
         "404":

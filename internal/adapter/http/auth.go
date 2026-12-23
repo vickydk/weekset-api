@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/go-ozzo/ozzo-validation/v4"
-	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/labstack/echo/v4"
 
 	"github.com/vickydk/weekset-api/internal/domain/user"
@@ -22,53 +21,15 @@ type authHandler struct {
 	svc *authuc.Service
 }
 
-type registerBody struct {
-	Email       string `json:"email" example:"maya@example.com"`
-	Password    string `json:"password" example:"a long password"`
+type signupBody struct {
 	DisplayName string `json:"display_name" example:"Maya"`
 	AccountType string `json:"account_type" example:"client"`
 }
 
-func (b registerBody) Validate() error {
+func (b signupBody) Validate() error {
 	return validation.ValidateStruct(&b,
-		validation.Field(&b.Email, validation.Required, is.EmailFormat),
-		validation.Field(&b.Password, validation.Required, validation.Length(8, 128)),
-		validation.Field(&b.DisplayName, validation.Required, validation.Length(1, 80)),
+		validation.Field(&b.DisplayName, validation.Required, validation.RuneLength(1, 80), validation.By(notBlank)),
 		validation.Field(&b.AccountType, validation.Required, validation.In("client", "trainer", "manager")),
-	)
-}
-
-type loginBody struct {
-	Email    string `json:"email" example:"maya@example.com"`
-	Password string `json:"password" example:"a long password"`
-}
-
-func (b loginBody) Validate() error {
-	return validation.ValidateStruct(&b,
-		validation.Field(&b.Email, validation.Required, is.EmailFormat),
-		validation.Field(&b.Password, validation.Required),
-	)
-}
-
-type refreshBody struct {
-	RefreshToken string `json:"refresh_token" example:"opaque"`
-}
-
-func (b refreshBody) Validate() error {
-	return validation.ValidateStruct(&b,
-		validation.Field(&b.RefreshToken, validation.Required),
-	)
-}
-
-type passwordBody struct {
-	CurrentPassword string `json:"current_password" example:"a long password"`
-	NewPassword     string `json:"new_password" example:"another long password"`
-}
-
-func (b passwordBody) Validate() error {
-	return validation.ValidateStruct(&b,
-		validation.Field(&b.CurrentPassword, validation.Required),
-		validation.Field(&b.NewPassword, validation.Required, validation.Length(8, 128)),
 	)
 }
 
@@ -87,191 +48,68 @@ func notBlank(value any) error {
 	return nil
 }
 
-type resetBody struct {
-	Token    string `json:"token" example:"opaque"`
-	Password string `json:"password" example:"a long password"`
-}
-
-func (b resetBody) Validate() error {
-	return validation.ValidateStruct(&b,
-		validation.Field(&b.Token, validation.Required),
-		validation.Field(&b.Password, validation.Required, validation.Length(8, 128)),
-	)
-}
-
-type emailBody struct {
-	Email string `json:"email" example:"maya@example.com"`
-}
-
-func (b emailBody) Validate() error {
-	return validation.ValidateStruct(&b,
-		validation.Field(&b.Email, validation.Required, is.EmailFormat),
-	)
-}
-
-// MountAuth adds the public auth routes and the signed-in /v1/me routes.
+// MountAuth adds the two sign-in routes and the signed-in /v1/me routes.
 func MountAuth(e *echo.Echo, svc *authuc.Service) {
 	h := authHandler{svc: svc}
 	limit := newLimiter(10, time.Minute)
 	v1 := e.Group("/v1")
-	v1.POST("/auth/register", h.register, limit.middleware)
 	v1.POST("/auth/login", h.login, limit.middleware)
-	v1.POST("/auth/refresh", h.refresh)
-	v1.POST("/auth/logout", h.logout)
-	v1.POST("/auth/password/forgot", h.forgot, limit.middleware)
-	v1.POST("/auth/password/reset", h.reset)
+	v1.POST("/auth/signup", h.signup, limit.middleware)
 	authed := v1.Group("", h.requireUser)
 	authed.GET("/me", h.me)
 	authed.PATCH("/me", h.rename)
-	authed.POST("/me/password", h.changePassword)
 	authed.POST("/me/deletion-request", h.requestDeletion)
-}
-
-// register godoc
-//
-//	@Summary     Register a client, trainer or manager
-//	@Description Creates the account without a membership. Keep both tokens in secure storage. The role comes from a membership, never from this body.
-//	@Tags        Auth
-//	@Accept      json
-//	@Produce     json
-//	@Param       body body registerBody true "body"
-//	@Success     201 {object} sessionResponse
-//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
-//	@Failure     429 {object} apierror.ErrorResponse "Too many tries. Wait a minute"
-//	@Router      /v1/auth/register [post]
-func (h authHandler) register(c echo.Context) error {
-	var body registerBody
-	if err := decode(c, &body); err != nil {
-		return nil
-	}
-	session, err := h.svc.Register(c.Request().Context(), authuc.RegisterInput{
-		Email:       body.Email,
-		Password:    body.Password,
-		DisplayName: body.DisplayName,
-		AccountType: user.AccountType(body.AccountType),
-	})
-	if err != nil {
-		return writeUseError(c, err)
-	}
-	return c.JSON(http.StatusCreated, sessionJSON(session))
 }
 
 // login godoc
 //
-//	@Summary     Sign in
-//	@Description A wrong email and a wrong password give the same 401. Keep both tokens in secure storage.
-//	@Tags        Auth
-//	@Accept      json
+//	@Summary     Open the account of a signed-in person
+//	@Description Call after every Firebase sign-in, with the ID token from getIdToken() in the Authorization header. On 404 `no_account` the person is new: let them choose a role, then call signup, trainer-workspaces or fitness-centers. Every other route takes the same header. Firebase renews the token, so read it again before each request.
+//	@Tags        Account
 //	@Produce     json
-//	@Param       body body loginBody true "body"
-//	@Success     200 {object} sessionResponse
-//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Security    BearerAuth
+//	@Success     200 {object} meResponse
+//	@Failure     401 {object} apierror.ErrorResponse "The Firebase token is missing, expired or false"
+//	@Failure     404 {object} apierror.ErrorResponse "no_account: signed in, but without a Weekset account"
 //	@Failure     429 {object} apierror.ErrorResponse "Too many tries. Wait a minute"
+//	@Failure     503 {object} apierror.ErrorResponse "The token could not be checked. Keep the person signed in and try again"
 //	@Router      /v1/auth/login [post]
 func (h authHandler) login(c echo.Context) error {
-	var body loginBody
-	if err := decode(c, &body); err != nil {
-		return nil
-	}
-	session, err := h.svc.Login(c.Request().Context(), body.Email, body.Password)
+	profile, err := h.svc.Login(c.Request().Context(), bearer(c))
 	if err != nil {
 		return writeUseError(c, err)
 	}
-	return c.JSON(http.StatusOK, sessionJSON(session))
+	return c.JSON(http.StatusOK, profileJSON(profile))
 }
 
-// refresh godoc
+// signup godoc
 //
-//	@Summary     Renew the session
-//	@Description Call once when a request answers 401. Replace both tokens. On 401 here, sign out. A token works once, so share one renewal between requests.
-//	@Tags        Auth
+//	@Summary     Create a Weekset account for a signed-in person
+//	@Description Call once, after login answered 404. The email comes from the Firebase token. The account type is a label and opens no menu: a client or a trainer waits for an invite. A trainer who starts alone uses /v1/trainer-workspaces instead.
+//	@Tags        Account
 //	@Accept      json
 //	@Produce     json
-//	@Param       body body refreshBody true "body"
-//	@Success     200 {object} sessionResponse
-//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
-//	@Router      /v1/auth/refresh [post]
-func (h authHandler) refresh(c echo.Context) error {
-	var body refreshBody
-	if err := decode(c, &body); err != nil {
-		return nil
-	}
-	session, err := h.svc.Refresh(c.Request().Context(), body.RefreshToken)
-	if err != nil {
-		return writeUseError(c, err)
-	}
-	return c.JSON(http.StatusOK, sessionJSON(session))
-}
-
-// logout godoc
-//
-//	@Summary     Sign out
-//	@Description Remove the phone with DELETE /v1/devices/{id} first. Then delete the stored tokens, whatever this answers.
-//	@Tags        Auth
-//	@Accept      json
-//	@Produce     json
-//	@Param       body body refreshBody true "body"
-//	@Success     204
-//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Router      /v1/auth/logout [post]
-func (h authHandler) logout(c echo.Context) error {
-	var body refreshBody
-	if err := c.Bind(&body); err != nil {
-		apierror.Write(c.Response(), http.StatusBadRequest, "invalid_request", "invalid request body")
-		return nil
-	}
-	if err := h.svc.Logout(c.Request().Context(), body.RefreshToken); err != nil {
-		return writeUseError(c, err)
-	}
-	return c.NoContent(http.StatusNoContent)
-}
-
-// forgot godoc
-//
-//	@Summary     Ask for a reset email
-//	@Description Always answers 204, so it does not tell whether the account exists.
-//	@Tags        Auth
-//	@Accept      json
-//	@Produce     json
-//	@Param       body body emailBody true "body"
-//	@Success     204
-//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
+//	@Security    BearerAuth
+//	@Param       body body signupBody true "body"
+//	@Success     201 {object} meResponse
+//	@Failure     400 {object} apierror.ErrorResponse "The body is not valid, or email_needed: the sign-in shares no email"
+//	@Failure     401 {object} apierror.ErrorResponse "The Firebase token is missing, expired or false"
+//	@Failure     409 {object} apierror.ErrorResponse "already_registered: call login. email_in_use: another account has this email"
 //	@Failure     429 {object} apierror.ErrorResponse "Too many tries. Wait a minute"
-//	@Router      /v1/auth/password/forgot [post]
-func (h authHandler) forgot(c echo.Context) error {
-	var body emailBody
+//	@Failure     503 {object} apierror.ErrorResponse "The token could not be checked. Try again"
+//	@Router      /v1/auth/signup [post]
+func (h authHandler) signup(c echo.Context) error {
+	var body signupBody
 	if err := decode(c, &body); err != nil {
 		return nil
 	}
-	if err := h.svc.Forgot(c.Request().Context(), body.Email); err != nil {
+	profile, err := h.svc.Signup(c.Request().Context(), authuc.SignupInput{
+		IDToken: bearer(c), DisplayName: body.DisplayName, AccountType: user.AccountType(body.AccountType),
+	})
+	if err != nil {
 		return writeUseError(c, err)
 	}
-	return c.NoContent(http.StatusNoContent)
-}
-
-// reset godoc
-//
-//	@Summary     Choose a new password with the emailed code
-//	@Description The code works once, for 24 hours. The error code is reset_invalid when it does not. Every phone is signed out.
-//	@Tags        Auth
-//	@Accept      json
-//	@Produce     json
-//	@Param       body body resetBody true "body"
-//	@Success     204
-//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Router      /v1/auth/password/reset [post]
-func (h authHandler) reset(c echo.Context) error {
-	var body resetBody
-	if err := decode(c, &body); err != nil {
-		return nil
-	}
-	if err := h.svc.ResetPassword(c.Request().Context(), body.Token, body.Password); err != nil {
-		return writeUseError(c, err)
-	}
-	return c.NoContent(http.StatusNoContent)
+	return c.JSON(http.StatusCreated, profileJSON(profile))
 }
 
 // me godoc
@@ -284,7 +122,7 @@ func (h authHandler) reset(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     200 {object} meResponse
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Router      /v1/me [get]
 func (h authHandler) me(c echo.Context) error {
 	profile, err := h.svc.Me(c.Request().Context(), userID(c))
@@ -292,38 +130,6 @@ func (h authHandler) me(c echo.Context) error {
 		return writeUseError(c, err)
 	}
 	return c.JSON(http.StatusOK, profileJSON(profile))
-}
-
-// changePassword godoc
-//
-//	@Summary     Change the password
-//	@Description Every phone is signed out, so sign in again. The code wrong_password means the current password does not match.
-//	@Tags        Account
-//	@Accept      json
-//	@Produce     json
-//	@Security    BearerAuth
-//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
-//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
-//	@Param       body body passwordBody true "body"
-//	@Success     204
-//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
-//	@Router      /v1/me/password [post]
-func (h authHandler) changePassword(c echo.Context) error {
-	var body passwordBody
-	if err := decode(c, &body); err != nil {
-		return nil
-	}
-	err := h.svc.ChangePassword(c.Request().Context(), userID(c), body.CurrentPassword, body.NewPassword)
-	if errors.Is(err, user.ErrUnauthorized) {
-		// Not 401: the session is fine, and a client would renew it and try again.
-		apierror.Write(c.Response(), http.StatusBadRequest, "wrong_password", "the current password is not right")
-		return nil
-	}
-	if err != nil {
-		return writeUseError(c, err)
-	}
-	return c.NoContent(http.StatusNoContent)
 }
 
 // rename godoc
@@ -337,7 +143,7 @@ func (h authHandler) changePassword(c echo.Context) error {
 //	@Param       body body displayNameBody true "body"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Router      /v1/me [patch]
 func (h authHandler) rename(c echo.Context) error {
 	var body displayNameBody
@@ -360,7 +166,7 @@ func (h authHandler) rename(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     204
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Router      /v1/me/deletion-request [post]
 func (h authHandler) requestDeletion(c echo.Context) error {
 	if err := h.svc.RequestDeletion(c.Request().Context(), userID(c)); err != nil {
@@ -371,16 +177,9 @@ func (h authHandler) requestDeletion(c echo.Context) error {
 
 func (h authHandler) requireUser(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c echo.Context) error {
-		header := c.Request().Header.Get("Authorization")
-		raw, ok := cutBearer(header)
-		if !ok || raw == "" {
-			apierror.Write(c.Response(), http.StatusUnauthorized, "unauthorized", "unauthorized")
-			return nil
-		}
-		id, err := h.svc.Subject(raw)
+		id, err := h.svc.Subject(c.Request().Context(), bearer(c))
 		if err != nil {
-			apierror.Write(c.Response(), http.StatusUnauthorized, "unauthorized", "unauthorized")
-			return nil
+			return writeUseError(c, err)
 		}
 		c.Set("userID", id)
 		return next(c)
@@ -410,10 +209,16 @@ func writeUseError(c echo.Context, err error) error {
 		return nil
 	case errors.Is(err, user.ErrUnauthorized):
 		apierror.Write(c.Response(), http.StatusUnauthorized, "unauthorized", "unauthorized")
+	case errors.Is(err, user.ErrNoAccount):
+		apierror.Write(c.Response(), http.StatusNotFound, "no_account", user.ErrNoAccount.Error())
+	case errors.Is(err, user.ErrAlreadyRegistered):
+		apierror.Write(c.Response(), http.StatusConflict, "already_registered", user.ErrAlreadyRegistered.Error())
+	case errors.Is(err, user.ErrNoEmail):
+		apierror.Write(c.Response(), http.StatusBadRequest, "email_needed", user.ErrNoEmail.Error())
+	case errors.Is(err, user.ErrSignInUnavailable):
+		apierror.Write(c.Response(), http.StatusServiceUnavailable, "sign_in_unavailable", user.ErrSignInUnavailable.Error())
 	case errors.Is(err, user.ErrEmailInUse):
 		apierror.Write(c.Response(), http.StatusConflict, "email_in_use", user.ErrEmailInUse.Error())
-	case errors.Is(err, user.ErrResetInvalid):
-		apierror.Write(c.Response(), http.StatusBadRequest, "reset_invalid", user.ErrResetInvalid.Error())
 	default:
 		logger.Get().Error(c.Request().Context(), "auth failed", logger.Field{Key: "error", Val: err})
 		apierror.Write(c.Response(), http.StatusInternalServerError, "internal_error", "unexpected error")
@@ -421,23 +226,13 @@ func writeUseError(c echo.Context, err error) error {
 	return nil
 }
 
-func cutBearer(header string) (string, bool) {
-	const prefix = "Bearer "
-	if len(header) <= len(prefix) || header[:len(prefix)] != prefix {
-		return "", false
+// bearer is the Firebase ID token of the request, or nothing.
+func bearer(c echo.Context) string {
+	scheme, token, ok := strings.Cut(c.Request().Header.Get("Authorization"), " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") {
+		return ""
 	}
-	return header[len(prefix):], true
-}
-
-type sessionResponse struct {
-	AccessToken  string          `json:"access_token" example:"jwt"`
-	RefreshToken string          `json:"refresh_token" example:"opaque"`
-	ExpiresIn    int             `json:"expires_in" example:"900"`
-	ID           string          `json:"id" example:"00000000-0000-4000-8000-0000000000c1"`
-	Email        string          `json:"email" example:"maya@example.com"`
-	DisplayName  string          `json:"display_name" example:"Maya"`
-	AccountType  string          `json:"account_type" example:"client"`
-	Memberships  []membershipDTO `json:"memberships"`
+	return strings.TrimSpace(token)
 }
 
 type membershipDTO struct {
@@ -454,19 +249,6 @@ type membershipDTO struct {
 type branchDTO struct {
 	ID   string `json:"id" example:"00000000-0000-4000-8000-0000000000c1"`
 	Name string `json:"name" example:"Squat"`
-}
-
-func sessionJSON(session authuc.Session) sessionResponse {
-	return sessionResponse{
-		AccessToken:  session.AccessToken,
-		RefreshToken: session.RefreshToken,
-		ExpiresIn:    session.ExpiresIn,
-		ID:           session.Profile.ID,
-		Email:        session.Profile.Email,
-		DisplayName:  session.Profile.DisplayName,
-		AccountType:  string(session.Profile.AccountType),
-		Memberships:  membershipsJSON(session.Profile),
-	}
 }
 
 func profileJSON(profile authuc.Profile) meResponse {

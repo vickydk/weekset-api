@@ -77,7 +77,7 @@ func (b bookingBody) Validate() error {
 //	@Param       body body bookingBody true "body"
 //	@Success     201 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
@@ -105,7 +105,7 @@ func (h bookingHandler) request(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/bookings/{id} [get]
 func (h bookingHandler) one(c echo.Context) error {
@@ -129,7 +129,7 @@ func (h bookingHandler) one(c echo.Context) error {
 //	@Param       to query string true "to"
 //	@Success     200 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Router      /v1/bookings [get]
 func (h bookingHandler) list(c echo.Context) error {
@@ -165,7 +165,7 @@ func (h bookingHandler) list(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
 //	@Router      /v1/bookings/{id}/confirm [post]
@@ -192,7 +192,7 @@ func (h bookingHandler) decide(status string) echo.HandlerFunc {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
 //	@Router      /v1/booking-series/{id}/confirm [post]
@@ -220,7 +220,7 @@ func (h bookingHandler) decideSeries(status string) echo.HandlerFunc {
 //	@Param       to query string true "to"
 //	@Success     200 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Router      /v1/timetable [get]
 func (h bookingHandler) timetable(c echo.Context) error {
@@ -255,7 +255,7 @@ func (h bookingHandler) timetable(c echo.Context) error {
 //	@Param       limit query string false "limit"
 //	@Success     200 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/history [get]
 func (h bookingHandler) history(c echo.Context) error {
@@ -305,7 +305,7 @@ func (h bookingHandler) history(c echo.Context) error {
 //	@Param       body body bookingBody true "body"
 //	@Success     201 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
@@ -352,7 +352,7 @@ func (b skipBody) Validate() error {
 //	@Param       body body skipBody true "body"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
 //	@Router      /v1/booking-series/{id}/skip [post]
@@ -382,7 +382,7 @@ func (h bookingHandler) skip(c echo.Context) error {
 //	@Param       body body skipBody true "body"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
 //	@Router      /v1/booking-series/{id}/move [post]
@@ -412,7 +412,7 @@ func (h bookingHandler) move(c echo.Context) error {
 //	@Param       body body bookingBody true "body"
 //	@Success     200 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
 //	@Router      /v1/bookings/{id}/move [post]
@@ -438,7 +438,7 @@ func (h bookingHandler) moveOne(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Router      /v1/notifications [get]
 func (h bookingHandler) inbox(c echo.Context) error {
 	rows, err := h.svc.Inbox(c.Request().Context(), userID(c), requestHeaders(c))
@@ -466,7 +466,7 @@ func (h bookingHandler) inbox(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]string
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/notifications/{id}/read [post]
 func (h bookingHandler) openNotice(c echo.Context) error {
@@ -514,7 +514,7 @@ func (b logBody) Validate() error { return nil }
 //	@Param       body body logBody true "body"
 //	@Success     200 {object} map[string]any
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
 //	@Router      /v1/bookings/{id}/log [put]
@@ -549,7 +549,7 @@ func (h bookingHandler) writeLog(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/bookings/{id}/log [get]

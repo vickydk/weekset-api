@@ -6,7 +6,7 @@ import "context"
 type CenterDraft struct {
 	UserID       string
 	Email        string
-	PasswordHash string
+	FirebaseID   string
 	DisplayName  string
 	CenterID     string
 	CenterName   string

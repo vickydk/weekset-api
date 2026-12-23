@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/go-ozzo/ozzo-validation/v4"
-	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/labstack/echo/v4"
 
 	_ "github.com/vickydk/weekset-api/internal/platform/apierror" // the error body in the API docs
@@ -37,8 +36,6 @@ func MountWorkspaces(e *echo.Echo, centers *centeruc.Service, people *peopleuc.S
 }
 
 type workspaceBody struct {
-	Email         string `json:"email" example:"maya@example.com"`
-	Password      string `json:"password" example:"a long password"`
 	DisplayName   string `json:"display_name" example:"Maya"`
 	WorkplaceName string `json:"workplace_name" example:"Alex Gym"`
 	Timezone      string `json:"timezone" example:"Asia/Jakarta"`
@@ -46,8 +43,6 @@ type workspaceBody struct {
 
 func (b workspaceBody) Validate() error {
 	return validation.ValidateStruct(&b,
-		validation.Field(&b.Email, validation.Required, is.EmailFormat),
-		validation.Field(&b.Password, validation.Required, validation.Length(8, 128)),
 		validation.Field(&b.DisplayName, validation.Required, validation.Length(1, 80)),
 		validation.Field(&b.WorkplaceName, validation.Required, validation.Length(1, 80)),
 		validation.Field(&b.Timezone, validation.Required, validation.NotIn("Local")),
@@ -57,29 +52,32 @@ func (b workspaceBody) Validate() error {
 // open godoc
 //
 //	@Summary     Start as a trainer without a club
-//	@Description Creates the account, a workplace and the membership together. Take the time zone from the phone. Keep both tokens in secure storage.
+//	@Description Call after a Firebase sign-in that has no Weekset account yet, with the Firebase ID token. Creates the account, a workplace and the membership together. Take the time zone from the phone.
 //	@Tags        Clients
 //	@Accept      json
 //	@Produce     json
+//	@Security    BearerAuth
 //	@Param       body body workspaceBody true "body"
-//	@Success     201 {object} sessionResponse
-//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
+//	@Success     201 {object} meResponse
+//	@Failure     400 {object} apierror.ErrorResponse "The body is not valid, or email_needed: the sign-in shares no email"
+//	@Failure     401 {object} apierror.ErrorResponse "The Firebase token is missing, expired or false"
+//	@Failure     409 {object} apierror.ErrorResponse "already_registered: call login. email_in_use: another account has this email"
 //	@Failure     429 {object} apierror.ErrorResponse "Too many tries. Wait a minute"
+//	@Failure     503 {object} apierror.ErrorResponse "The token could not be checked. Try again"
 //	@Router      /v1/trainer-workspaces [post]
 func (h workspaceHandler) open(c echo.Context) error {
 	var body workspaceBody
 	if err := decode(c, &body); err != nil {
 		return nil
 	}
-	session, err := h.centers.OpenWorkspace(c.Request().Context(), centeruc.OpenInput{
-		Email: body.Email, Password: body.Password, DisplayName: body.DisplayName,
+	profile, err := h.centers.OpenWorkspace(c.Request().Context(), centeruc.OpenInput{
+		IDToken: bearer(c), DisplayName: body.DisplayName,
 		CenterName: body.WorkplaceName, BranchName: body.WorkplaceName, Timezone: body.Timezone,
 	})
 	if err != nil {
 		return writeCenterError(c, err)
 	}
-	return c.JSON(http.StatusCreated, sessionJSON(session))
+	return c.JSON(http.StatusCreated, profileJSON(profile))
 }
 
 type clientInviteBody struct {
@@ -103,7 +101,7 @@ func (b clientInviteBody) Validate() error {
 //	@Param       body body clientInviteBody true "body"
 //	@Success     201 {object} map[string]string
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/client-invites [post]
 func (h workspaceHandler) invite(c echo.Context) error {
@@ -134,7 +132,7 @@ func (h workspaceHandler) invite(c echo.Context) error {
 //	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Success     200 {object} map[string]any
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/client-invites [get]
 func (h workspaceHandler) list(c echo.Context) error {
@@ -160,7 +158,7 @@ func (h workspaceHandler) list(c echo.Context) error {
 //	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
 //	@Param       id path string true "id"
 //	@Success     204
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
 //	@Router      /v1/client-invites/{id} [delete]
 func (h workspaceHandler) revoke(c echo.Context) error {
@@ -210,7 +208,7 @@ func (b tokenBody) Validate() error {
 //	@Param       body body tokenBody true "body"
 //	@Success     204
 //	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
-//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     401 {object} apierror.ErrorResponse "Get a new Firebase ID token, then try once more"
 //	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
 //	@Router      /v1/client-invites/accept [post]
 func (h workspaceHandler) accept(c echo.Context) error {

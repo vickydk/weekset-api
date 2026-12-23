@@ -46,9 +46,9 @@ func weekStore(t *testing.T) *Store {
 	for _, statement := range []string{
 		`INSERT INTO fitness_centers (id, name, timezone) VALUES ('` + testCenter + `', 'Harbor', 'Asia/Jakarta')`,
 		`INSERT INTO branches (id, fitness_center_id, name) VALUES ('` + testBranch + `', '` + testCenter + `', 'Downtown')`,
-		`INSERT INTO users (id, email, password_hash, display_name, account_type) VALUES
-			('` + testClient + `', 'maya@harbor.club', 'hash', 'Maya', 'client'),
-			('` + testTrainer + `', 'alex@harbor.club', 'hash', 'Alex', 'trainer')`,
+		`INSERT INTO users (id, email, display_name, account_type) VALUES
+			('` + testClient + `', 'maya@harbor.club', 'Maya', 'client'),
+			('` + testTrainer + `', 'alex@harbor.club', 'Alex', 'trainer')`,
 	} {
 		_, err := store.pool.Exec(ctx, statement)
 		require.NoError(t, err)

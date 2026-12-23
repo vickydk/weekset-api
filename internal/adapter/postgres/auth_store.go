@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -13,7 +12,7 @@ import (
 	"github.com/vickydk/weekset-api/internal/port"
 )
 
-// Store is the Postgres account and token store.
+// Store is the Postgres store.
 type Store struct {
 	pool *pgxpool.Pool
 }
@@ -42,34 +41,39 @@ func (s *Store) Close() {
 }
 
 func (s *Store) Create(ctx context.Context, account user.User) error {
-	_, err := s.db(ctx).Exec(ctx, `INSERT INTO users (id, email, password_hash, display_name, account_type)
-		VALUES ($1, $2, $3, $4, $5)`,
-		account.ID, account.Email, account.PasswordHash, account.DisplayName, account.AccountType)
-	if isUnique(err) {
-		return user.ErrEmailInUse
-	}
-	return err
+	_, err := s.db(ctx).Exec(ctx, `INSERT INTO users (id, email, firebase_id, display_name, account_type)
+		VALUES ($1, $2, NULLIF($3, ''), $4, $5)`,
+		account.ID, account.Email, account.FirebaseID, account.DisplayName, account.AccountType)
+	return accountError(err)
+}
+
+func (s *Store) FindByFirebaseID(ctx context.Context, firebaseID string) (user.User, error) {
+	return s.find(ctx, `SELECT id, email, COALESCE(firebase_id, ''), display_name, account_type FROM users WHERE firebase_id = $1`, firebaseID)
 }
 
 func (s *Store) FindByEmail(ctx context.Context, email string) (user.User, error) {
-	return s.find(ctx, `SELECT id, email, password_hash, display_name, account_type FROM users WHERE lower(email) = lower($1)`, email)
+	return s.find(ctx, `SELECT id, email, COALESCE(firebase_id, ''), display_name, account_type FROM users WHERE lower(email) = lower($1)`, email)
 }
 
 func (s *Store) FindByID(ctx context.Context, id string) (user.User, error) {
-	return s.find(ctx, `SELECT id, email, password_hash, display_name, account_type FROM users WHERE id = $1`, id)
+	return s.find(ctx, `SELECT id, email, COALESCE(firebase_id, ''), display_name, account_type FROM users WHERE id = $1`, id)
 }
 
 func (s *Store) find(ctx context.Context, sql string, arg any) (user.User, error) {
 	var account user.User
-	err := s.db(ctx).QueryRow(ctx, sql, arg).Scan(&account.ID, &account.Email, &account.PasswordHash, &account.DisplayName, &account.AccountType)
+	err := s.db(ctx).QueryRow(ctx, sql, arg).Scan(&account.ID, &account.Email, &account.FirebaseID, &account.DisplayName, &account.AccountType)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return user.User{}, user.ErrNotFound
 	}
 	return account, err
 }
 
-func (s *Store) UpdatePassword(ctx context.Context, id, passwordHash string) error {
-	_, err := s.db(ctx).Exec(ctx, `UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1`, id, passwordHash)
+// LinkFirebase connects an account that has no sign-in yet.
+func (s *Store) LinkFirebase(ctx context.Context, id, firebaseID string) error {
+	tag, err := s.db(ctx).Exec(ctx, `UPDATE users SET firebase_id = $2, updated_at = now() WHERE id = $1 AND firebase_id IS NULL`, id, firebaseID)
+	if isUnique(err) || err == nil && tag.RowsAffected() == 0 {
+		return user.ErrNotFound
+	}
 	return err
 }
 
@@ -150,57 +154,16 @@ func (s *Store) managerBranches(ctx context.Context, membershipID string) ([]por
 	return out, rows.Err()
 }
 
-func (s *Store) SaveRefresh(ctx context.Context, token port.RefreshToken) error {
-	_, err := s.db(ctx).Exec(ctx, `INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, family_id)
-		VALUES ($1, $2, $3, $4, $5)`, token.ID, token.UserID, token.TokenHash, token.ExpiresAt, token.FamilyID)
-	return err
-}
-
-func (s *Store) FindRefresh(ctx context.Context, tokenHash string) (port.RefreshToken, error) {
-	var token port.RefreshToken
-	err := s.db(ctx).QueryRow(ctx, `SELECT id, user_id, family_id, token_hash, expires_at, revoked_at
-		FROM refresh_tokens WHERE token_hash = $1`, tokenHash).
-		Scan(&token.ID, &token.UserID, &token.FamilyID, &token.TokenHash, &token.ExpiresAt, &token.RevokedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return port.RefreshToken{}, user.ErrNotFound
+// accountError names the unique value that is already there.
+func accountError(err error) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+		return err
 	}
-	return token, err
-}
-
-func (s *Store) RevokeRefresh(ctx context.Context, id string, at time.Time) error {
-	_, err := s.db(ctx).Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, id, at)
-	return err
-}
-
-func (s *Store) RevokeFamily(ctx context.Context, familyID string, at time.Time) error {
-	_, err := s.db(ctx).Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE family_id = $1 AND revoked_at IS NULL`, familyID, at)
-	return err
-}
-
-func (s *Store) RevokeUserRefresh(ctx context.Context, userID string, at time.Time) error {
-	_, err := s.db(ctx).Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL`, userID, at)
-	return err
-}
-
-func (s *Store) SaveReset(ctx context.Context, reset port.PasswordReset) error {
-	_, err := s.db(ctx).Exec(ctx, `INSERT INTO password_resets (id, user_id, token_hash, expires_at)
-		VALUES ($1, $2, $3, $4)`, reset.ID, reset.UserID, reset.TokenHash, reset.ExpiresAt)
-	return err
-}
-
-func (s *Store) FindReset(ctx context.Context, tokenHash string) (port.PasswordReset, error) {
-	var reset port.PasswordReset
-	err := s.db(ctx).QueryRow(ctx, `SELECT id, user_id, token_hash, expires_at, used_at FROM password_resets WHERE token_hash = $1`, tokenHash).
-		Scan(&reset.ID, &reset.UserID, &reset.TokenHash, &reset.ExpiresAt, &reset.UsedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return port.PasswordReset{}, user.ErrNotFound
+	if pgErr.ConstraintName == "users_firebase_id_key" {
+		return user.ErrAlreadyRegistered
 	}
-	return reset, err
-}
-
-func (s *Store) MarkResetUsed(ctx context.Context, id string, at time.Time) error {
-	_, err := s.db(ctx).Exec(ctx, `UPDATE password_resets SET used_at = $2 WHERE id = $1`, id, at)
-	return err
+	return user.ErrEmailInUse
 }
 
 func isUnique(err error) bool {
