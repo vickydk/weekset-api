@@ -120,6 +120,7 @@ func (s *Store) SetValidUntil(_ context.Context, centerID, clientID, date string
 func (s *Store) finish(at int, actorID string, outcome schedule.Outcome) {
 	counts := outcome.Counts
 	s.bookings[at].Counts = &counts
+	s.bookings[at].ByTrainer = outcome.Status == schedule.StatusCancelled && actorID == s.bookings[at].TrainerUserID
 	booking := s.bookings[at]
 	if counts && s.started(booking.FitnessCenterID, booking.ClientUserID) {
 		s.append(booking, actorID, string(outcome.Status), -1)

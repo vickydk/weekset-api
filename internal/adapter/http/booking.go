@@ -331,17 +331,18 @@ func bookingJSON(booking port.Booking) map[string]any {
 		coming = booking.ComingAt.UTC().Format(time.RFC3339)
 	}
 	return map[string]any{
-		"id":                  booking.ID,
-		"starts_at":           booking.StartsAt.UTC().Format(time.RFC3339),
-		"ends_at":             booking.EndsAt.UTC().Format(time.RFC3339),
-		"status":              booking.Status,
-		"client_name":         booking.ClientName,
-		"trainer_name":        booking.TrainerName,
-		"trainer_user_id":     booking.TrainerUserID,
-		"client_user_id":      booking.ClientUserID,
-		"series_id":           booking.SeriesID,
-		"has_log":             booking.HasLog,
-		"counts_session":      booking.Counts,
-		"client_confirmed_at": coming,
+		"id":                   booking.ID,
+		"starts_at":            booking.StartsAt.UTC().Format(time.RFC3339),
+		"ends_at":              booking.EndsAt.UTC().Format(time.RFC3339),
+		"status":               booking.Status,
+		"client_name":          booking.ClientName,
+		"trainer_name":         booking.TrainerName,
+		"trainer_user_id":      booking.TrainerUserID,
+		"client_user_id":       booking.ClientUserID,
+		"series_id":            booking.SeriesID,
+		"has_log":              booking.HasLog,
+		"counts_session":       booking.Counts,
+		"cancelled_by_trainer": booking.ByTrainer,
+		"client_confirmed_at":  coming,
 	}
 }

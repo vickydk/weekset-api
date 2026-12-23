@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/user"
 	"github.com/vickydk/weekset-api/internal/port"
 )
@@ -89,4 +90,22 @@ func TestAMovedBookingIsRequestedAgain(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "requested", got.Status)
 	assert.True(t, got.ComingAt.IsZero())
+}
+
+func TestABookingKeepsWhoCancelledIt(t *testing.T) {
+	store := weekStore(t)
+	ctx := context.Background()
+	start := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
+	for i, actor := range []string{testTrainer, testClient} {
+		id := newTestID()
+		require.NoError(t, store.InsertBooking(ctx, hour(id, start.AddDate(0, 0, i), "confirmed")))
+		require.NoError(t, store.SaveOutcome(ctx, testCenter, id, actor, schedule.StatusConfirmed, schedule.Outcome{Status: schedule.StatusCancelled}))
+		got, err := store.FindBooking(ctx, testCenter, id)
+		require.NoError(t, err)
+		assert.Equal(t, actor == testTrainer, got.ByTrainer)
+	}
+	rows, err := store.ListBookings(ctx, testCenter, testClient, "", start, start.AddDate(0, 0, 7))
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	assert.NotEqual(t, rows[0].ByTrainer, rows[1].ByTrainer)
 }

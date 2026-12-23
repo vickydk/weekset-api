@@ -166,3 +166,21 @@ func TestThePolicyIsChecked(t *testing.T) {
 	}
 	assert.Error(t, svc.SetPolicy(ctx, "maya", schedule.DefaultPolicy, inCenter))
 }
+
+func TestABookingSaysWhenTheTrainerCancelledIt(t *testing.T) {
+	ctx := context.Background()
+	svc, store := jakartaWeek(t)
+	booked(t, store, "by-alex", jakarta(2026, time.November, 23, 7, 0))
+	booked(t, store, "by-maya", jakarta(2026, time.November, 24, 7, 0))
+	_, err := svc.Decide(ctx, "alex", "by-alex", "cancelled", inCenter)
+	require.NoError(t, err)
+	_, err = svc.Decide(ctx, "maya", "by-maya", "cancelled", inCenter)
+	require.NoError(t, err)
+	first, err := store.FindBooking(ctx, "center", "by-alex")
+	require.NoError(t, err)
+	assert.True(t, first.ByTrainer)
+	assert.False(t, *first.Counts)
+	second, err := store.FindBooking(ctx, "center", "by-maya")
+	require.NoError(t, err)
+	assert.False(t, second.ByTrainer)
+}

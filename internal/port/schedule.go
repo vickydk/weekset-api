@@ -113,6 +113,8 @@ type Booking struct {
 	HasLog          bool
 	// Counts is nil while the session is open.
 	Counts *bool
+	// ByTrainer is true for a session the trainer cancelled.
+	ByTrainer bool
 	// ComingAt is zero until the client says they will be there.
 	ComingAt time.Time
 }

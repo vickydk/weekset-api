@@ -61,6 +61,7 @@ func timetableJSON(rows []homeuc.Session) []map[string]any {
 		out = append(out, map[string]any{
 			"id": row.ID, "time": row.Time, "starts_at": row.StartsAt.UTC().Format(time.RFC3339), "client_name": row.ClientName, "trainer_name": row.TrainerName,
 			"branch_name": row.BranchName, "status": row.Status, "has_log": row.HasLog, "coming": row.Coming,
+			"cancelled_by_trainer": row.ByTrainer, "counts_session": row.Counts,
 		})
 	}
 	return out

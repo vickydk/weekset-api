@@ -165,7 +165,8 @@ func (s *Store) ListBookings(ctx context.Context, centerID, clientID, trainerID 
 		       b.trainer_user_id::text, b.client_user_id::text,
 		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
 		       b.starts_at, b.ends_at, b.status,
-		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session, b.client_confirmed_at
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session, b.client_confirmed_at,
+		       COALESCE(b.cancelled_by = b.trainer_user_id, false)
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
 		JOIN users client ON client.id = b.client_user_id
@@ -187,7 +188,8 @@ func (s *Store) ListCompleted(ctx context.Context, centerID, clientID, trainerID
 		       b.trainer_user_id::text, b.client_user_id::text,
 		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
 		       b.starts_at, b.ends_at, b.status,
-		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session, b.client_confirmed_at
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session, b.client_confirmed_at,
+		       COALESCE(b.cancelled_by = b.trainer_user_id, false)
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
 		JOIN users client ON client.id = b.client_user_id
@@ -209,7 +211,7 @@ func scanBookings(rows pgx.Rows) ([]port.Booking, error) {
 	for rows.Next() {
 		var booking port.Booking
 		var coming *time.Time
-		if err := rows.Scan(&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID, &booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.HasLog, &booking.Counts, &coming); err != nil {
+		if err := rows.Scan(&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID, &booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.HasLog, &booking.Counts, &coming, &booking.ByTrainer); err != nil {
 			return nil, err
 		}
 		if coming != nil {
@@ -228,13 +230,14 @@ func (s *Store) FindBooking(ctx context.Context, centerID, bookingID string) (po
 		       b.trainer_user_id::text, b.client_user_id::text,
 		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
 		       b.starts_at, b.ends_at, b.status,
-		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session, b.client_confirmed_at
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id), b.counts_session, b.client_confirmed_at,
+		       COALESCE(b.cancelled_by = b.trainer_user_id, false)
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
 		JOIN users client ON client.id = b.client_user_id
 		WHERE b.fitness_center_id = $1 AND b.id = $2`, centerID, bookingID).Scan(
 		&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID,
-		&booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.HasLog, &booking.Counts, &coming)
+		&booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.HasLog, &booking.Counts, &coming, &booking.ByTrainer)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return port.Booking{}, user.ErrNotFound
 	}
@@ -322,7 +325,8 @@ func (s *Store) SeriesBookings(ctx context.Context, centerID, seriesID string) (
 	rows, err := s.pool.Query(ctx, `
 		SELECT id::text, fitness_center_id::text, branch_id::text, trainer_user_id::text, client_user_id::text,
 		       '', '', COALESCE(series_id::text, ''), starts_at, ends_at, status,
-		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = bookings.id), counts_session, client_confirmed_at
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = bookings.id), counts_session, client_confirmed_at,
+		       COALESCE(cancelled_by = trainer_user_id, false)
 		FROM bookings
 		WHERE fitness_center_id = $1 AND series_id = $2
 		ORDER BY starts_at`, centerID, seriesID)
