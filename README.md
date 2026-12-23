@@ -74,6 +74,10 @@ An access token lasts 15 minutes. The refresh token changes on each use, and usi
 
 ## Release
 
+A push to `main` tests the API and deploys it, once the deploy is turned on. [docs/deploy.md](docs/deploy.md) has the setup.
+
+By hand:
+
 1. Build the image: `docker build -t weekset-api .`
 2. Run it with the argument `migrate`. It applies the migrations and stops.
 3. Start the new version.

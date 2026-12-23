@@ -13,3 +13,6 @@ coverage.html
 *.test
 .idea/
 .vscode/
+
+# Service account keys on the server
+/secrets/
