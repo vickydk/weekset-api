@@ -2,6 +2,8 @@ package memory
 
 import (
 	"context"
+	"slices"
+	"sort"
 	"time"
 
 	"github.com/vickydk/weekset-api/internal/domain/schedule"
@@ -102,15 +104,59 @@ func (s *Store) ListHeld(_ context.Context, centerID, trainerID string, from, to
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []port.HeldHour{}
-	for _, hour := range s.held {
-		if hour.CenterID != centerID || hour.TrainerID != trainerID {
-			continue
-		}
-		if hour.StartsAt.Before(to) && hour.EndsAt.After(from) {
+	for _, hour := range s.hours("") {
+		if hour.CenterID == centerID && hour.TrainerID == trainerID && hour.StartsAt.Before(to) && hour.EndsAt.After(from) {
 			out = append(out, port.HeldHour{StartsAt: hour.StartsAt, EndsAt: hour.EndsAt})
 		}
 	}
 	return out, nil
+}
+
+// hours is every hour a trainer cannot give away: open sessions, and the new
+// hour of a move that still waits. except is a booking that does not count.
+// The caller holds the lock.
+func (s *Store) hours(except string) []heldHour {
+	out := []heldHour{}
+	for _, booking := range s.bookings {
+		if booking.ID == except {
+			continue
+		}
+		if schedule.HoldsSlot(schedule.Status(booking.Status)) {
+			out = append(out, heldHour{booking.FitnessCenterID, booking.TrainerUserID, booking.StartsAt, booking.EndsAt})
+		}
+		if move := s.waiting(booking); move != nil {
+			out = append(out, heldHour{booking.FitnessCenterID, booking.TrainerUserID, move.StartsAt, move.EndsAt})
+		}
+	}
+	return out
+}
+
+func (s *Store) taken(trainerID, except string, start, end time.Time) bool {
+	return slices.ContainsFunc(s.hours(except), func(hour heldHour) bool {
+		return hour.TrainerID == trainerID && start.Before(hour.EndsAt) && hour.StartsAt.Before(end)
+	})
+}
+
+// waiting is the booking's move, unless the deadline passed.
+func (s *Store) waiting(booking port.Booking) *port.PendingMove {
+	if booking.Move == nil || !booking.Move.ExpiresAt.After(s.now()) {
+		return nil
+	}
+	return booking.Move
+}
+
+// SetClock is how a test moves the store's time.
+func (s *Store) SetClock(now func() time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.clock = now
+}
+
+func (s *Store) now() time.Time {
+	if s.clock != nil {
+		return s.clock()
+	}
+	return time.Now().UTC()
 }
 
 func (s *Store) CenterZone(_ context.Context, centerID string) (string, error) {
@@ -136,20 +182,19 @@ func (s *Store) AssignedTrainer(_ context.Context, centerID, clientUserID string
 func (s *Store) InsertBooking(_ context.Context, booking port.Booking) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if schedule.HoldsSlot(schedule.Status(booking.Status)) {
-		for _, hour := range s.held {
-			if hour.CenterID != booking.FitnessCenterID || hour.TrainerID != booking.TrainerUserID {
-				continue
-			}
-			if booking.StartsAt.Before(hour.EndsAt) && hour.StartsAt.Before(booking.EndsAt) {
-				return schedule.ErrHourBooked
-			}
-		}
-		s.held = append(s.held, heldHour{
-			CenterID: booking.FitnessCenterID, TrainerID: booking.TrainerUserID,
-			StartsAt: booking.StartsAt, EndsAt: booking.EndsAt,
-		})
+	return s.insert(booking)
+}
+
+// insert keeps the trainer's rule of this moment. The caller holds the lock.
+func (s *Store) insert(booking port.Booking) error {
+	if schedule.HoldsSlot(schedule.Status(booking.Status)) && s.taken(booking.TrainerUserID, "", booking.StartsAt, booking.EndsAt) {
+		return schedule.ErrHourBooked
 	}
+	rule, ok := s.policies[memberKey(booking.TrainerUserID, booking.FitnessCenterID)]
+	if !ok {
+		rule = schedule.DefaultPolicy
+	}
+	booking.Rule = rule
 	s.bookings = append(s.bookings, booking)
 	return nil
 }
@@ -171,13 +216,26 @@ func (s *Store) ListBookings(_ context.Context, centerID, clientID, trainerID st
 		if !booking.StartsAt.Before(to) || !booking.EndsAt.After(from) {
 			continue
 		}
-		if account, ok := s.users[booking.ClientUserID]; ok {
-			booking.ClientName = account.DisplayName
+		out = append(out, s.named(booking))
+	}
+	return out, nil
+}
+
+func (s *Store) ListCompleted(ctx context.Context, centerID, clientID, trainerID string, before time.Time, limit int) ([]port.Booking, error) {
+	rows, err := s.ListBookings(ctx, centerID, clientID, "", time.Time{}, before)
+	if err != nil {
+		return nil, err
+	}
+	out := []port.Booking{}
+	for _, row := range rows {
+		theirs := trainerID == "" || row.TrainerUserID == trainerID || row.CoverFor == trainerID
+		if row.Status == string(schedule.StatusCompleted) && theirs {
+			out = append(out, row)
 		}
-		if account, ok := s.users[booking.TrainerUserID]; ok {
-			booking.TrainerName = account.DisplayName
-		}
-		out = append(out, booking)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].StartsAt.After(out[j].StartsAt) })
+	if len(out) > limit {
+		out = out[:limit]
 	}
 	return out, nil
 }
@@ -187,68 +245,87 @@ func (s *Store) FindBooking(_ context.Context, centerID, bookingID string) (port
 	defer s.mu.Unlock()
 	for _, booking := range s.bookings {
 		if booking.FitnessCenterID == centerID && booking.ID == bookingID {
-			if account, ok := s.users[booking.ClientUserID]; ok {
-				booking.ClientName = account.DisplayName
-			}
-			if account, ok := s.users[booking.TrainerUserID]; ok {
-				booking.TrainerName = account.DisplayName
-			}
-			return booking, nil
+			return s.named(booking), nil
 		}
 	}
 	return port.Booking{}, user.ErrNotFound
 }
 
-func (s *Store) SetBookingStatus(_ context.Context, centerID, bookingID, status string) error {
+func (s *Store) ChangeStatus(_ context.Context, centerID, bookingID string, from []schedule.Status, to schedule.Status) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, booking := range s.bookings {
 		if booking.FitnessCenterID != centerID || booking.ID != bookingID {
 			continue
 		}
-		if schedule.HoldsSlot(schedule.Status(booking.Status)) && !schedule.HoldsSlot(schedule.Status(status)) {
-			kept := make([]heldHour, 0, len(s.held))
-			removed := false
-			for _, hour := range s.held {
-				if !removed && hour.TrainerID == booking.TrainerUserID && hour.StartsAt.Equal(booking.StartsAt) && hour.EndsAt.Equal(booking.EndsAt) {
-					removed = true
-					continue
-				}
-				kept = append(kept, hour)
-			}
-			s.held = kept
+		if !slices.Contains(from, schedule.Status(booking.Status)) {
+			return schedule.ErrStatusChanged
 		}
-		booking.Status = status
-		s.bookings[i] = booking
+		s.setStatus(i, to)
 		return nil
 	}
 	return user.ErrNotFound
 }
 
-func (s *Store) SaveSeries(_ context.Context, series port.Series, bookings []port.Booking) error {
+func (s *Store) ChangeSeriesStatus(_ context.Context, centerID, seriesID string, from, to schedule.Status) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	changed := 0
+	for i, booking := range s.bookings {
+		if booking.FitnessCenterID == centerID && booking.SeriesID == seriesID && booking.Status == string(from) {
+			s.setStatus(i, to)
+			changed++
+		}
+	}
+	return changed, nil
+}
+
+// setStatus ends a waiting move when the session ends. The caller holds the lock.
+func (s *Store) setStatus(i int, to schedule.Status) {
+	s.bookings[i].Status = string(to)
+	if !schedule.HoldsSlot(to) {
+		s.bookings[i].Move = nil
+	}
+	if to == schedule.StatusDeclined {
+		counts := false
+		s.bookings[i].Counts = &counts
+	}
+}
+
+// named fills the display names and has_log, which Postgres joins.
+func (s *Store) named(booking port.Booking) port.Booking {
+	booking.Move = s.waiting(booking)
+	if account, ok := s.users[booking.ClientUserID]; ok {
+		booking.ClientName = account.DisplayName
+	}
+	if account, ok := s.users[booking.TrainerUserID]; ok {
+		booking.TrainerName = account.DisplayName
+	}
+	if account, ok := s.users[booking.CoverFor]; ok {
+		booking.CoverForName = account.DisplayName
+	}
+	for _, log := range s.logs {
+		if log.BookingID == booking.ID {
+			booking.HasLog = true
+		}
+	}
+	return booking
+}
+
+func (s *Store) SaveSeries(_ context.Context, series port.Series, bookings []port.Booking) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clashed := []string{}
 	for _, booking := range bookings {
-		if !schedule.HoldsSlot(schedule.Status(booking.Status)) {
-			continue
+		if err := s.insert(booking); err != nil {
+			clashed = append(clashed, booking.ID)
 		}
-		for _, hour := range s.held {
-			if hour.TrainerID == booking.TrainerUserID && booking.StartsAt.Before(hour.EndsAt) && hour.StartsAt.Before(booking.EndsAt) {
-				return schedule.ErrHourBooked
-			}
-		}
+	}
+	if len(clashed) == len(bookings) {
+		return clashed, schedule.ErrNoFreeDates
 	}
 	s.series = append(s.series, series)
-	for _, booking := range bookings {
-		if schedule.HoldsSlot(schedule.Status(booking.Status)) {
-			s.held = append(s.held, heldHour{
-				CenterID: booking.FitnessCenterID, TrainerID: booking.TrainerUserID,
-				StartsAt: booking.StartsAt, EndsAt: booking.EndsAt,
-			})
-		}
-		s.bookings = append(s.bookings, booking)
-	}
-	return nil
+	return clashed, nil
 }
 
 func (s *Store) SeriesBookings(_ context.Context, centerID, seriesID string) ([]port.Booking, error) {
@@ -257,42 +334,155 @@ func (s *Store) SeriesBookings(_ context.Context, centerID, seriesID string) ([]
 	out := []port.Booking{}
 	for _, booking := range s.bookings {
 		if booking.FitnessCenterID == centerID && booking.SeriesID == seriesID {
-			out = append(out, booking)
+			out = append(out, s.named(booking))
 		}
 	}
 	return out, nil
 }
 
-func (s *Store) MoveBooking(_ context.Context, centerID, bookingID string, start, end time.Time) error {
+func (s *Store) SetComing(_ context.Context, centerID, bookingID string, at time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for i, booking := range s.bookings {
-		if booking.FitnessCenterID != centerID || booking.ID != bookingID {
-			continue
-		}
-		for _, hour := range s.held {
-			if hour.TrainerID != booking.TrainerUserID || (hour.StartsAt.Equal(booking.StartsAt) && hour.EndsAt.Equal(booking.EndsAt)) {
-				continue
-			}
-			if start.Before(hour.EndsAt) && hour.StartsAt.Before(end) {
-				return schedule.ErrHourBooked
-			}
-		}
-		kept := make([]heldHour, 0, len(s.held))
-		for _, hour := range s.held {
-			if hour.TrainerID == booking.TrainerUserID && hour.StartsAt.Equal(booking.StartsAt) && hour.EndsAt.Equal(booking.EndsAt) {
-				continue
-			}
-			kept = append(kept, hour)
-		}
-		kept = append(kept, heldHour{CenterID: centerID, TrainerID: booking.TrainerUserID, StartsAt: start, EndsAt: end})
-		s.held = kept
-		booking.StartsAt = start
-		booking.EndsAt = end
-		s.bookings[i] = booking
-		return nil
+	i := s.bookingAt(centerID, bookingID)
+	if i < 0 {
+		return user.ErrNotFound
 	}
-	return user.ErrNotFound
+	if s.bookings[i].Status != string(schedule.StatusConfirmed) {
+		return schedule.ErrStatusChanged
+	}
+	if s.bookings[i].ComingAt.IsZero() {
+		s.bookings[i].ComingAt = at
+	}
+	return nil
+}
+
+func (s *Store) MoveBooking(_ context.Context, centerID, bookingID string, start, end time.Time) error {
+	return s.changeHour(centerID, bookingID, func(booking *port.Booking) error {
+		if booking.Status != string(schedule.StatusRequested) {
+			return schedule.ErrStatusChanged
+		}
+		if s.taken(booking.TrainerUserID, booking.ID, start, end) {
+			return schedule.ErrHourBooked
+		}
+		booking.StartsAt, booking.EndsAt = start, end
+		return nil
+	})
+}
+
+func (s *Store) AskMove(_ context.Context, centerID, bookingID string, start, end, expires time.Time) error {
+	return s.changeHour(centerID, bookingID, func(booking *port.Booking) error {
+		switch {
+		case booking.Status != string(schedule.StatusConfirmed):
+			return schedule.ErrStatusChanged
+		case s.taken(booking.TrainerUserID, booking.ID, start, end):
+			return schedule.ErrHourBooked
+		case s.waiting(*booking) != nil:
+			return schedule.ErrMoveWaiting
+		}
+		booking.Move = &port.PendingMove{StartsAt: start, EndsAt: end, ExpiresAt: expires, AskedAt: s.now()}
+		return nil
+	})
+}
+
+func (s *Store) ConfirmMove(_ context.Context, centerID, bookingID string) error {
+	return s.changeHour(centerID, bookingID, func(booking *port.Booking) error {
+		move := s.waiting(*booking)
+		if move == nil || booking.Status != string(schedule.StatusConfirmed) {
+			return schedule.ErrMoveClosed
+		}
+		booking.StartsAt, booking.EndsAt = move.StartsAt, move.EndsAt
+		booking.ComingAt, booking.Move = time.Time{}, nil
+		return nil
+	})
+}
+
+func (s *Store) DropMove(_ context.Context, centerID, bookingID string) error {
+	return s.changeHour(centerID, bookingID, func(booking *port.Booking) error {
+		if s.waiting(*booking) == nil {
+			return schedule.ErrMoveClosed
+		}
+		booking.Move = nil
+		return nil
+	})
+}
+
+func (s *Store) changeHour(centerID, bookingID string, change func(booking *port.Booking) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.bookingAt(centerID, bookingID)
+	if i < 0 {
+		return user.ErrNotFound
+	}
+	return change(&s.bookings[i])
+}
+
+// Atomic runs the work without a rollback. Only Postgres can undo it.
+func (s *Store) Atomic(ctx context.Context, work func(ctx context.Context) error) error {
+	return work(ctx)
+}
+
+func (s *Store) HoldTrainer(context.Context, string) error { return nil }
+
+func (s *Store) GiveTo(_ context.Context, centerID, bookingID, trainerID, coverFor string) error {
+	return s.changeHour(centerID, bookingID, func(booking *port.Booking) error {
+		if !schedule.HoldsSlot(schedule.Status(booking.Status)) {
+			return schedule.ErrStatusChanged
+		}
+		if s.taken(trainerID, booking.ID, booking.StartsAt, booking.EndsAt) {
+			return schedule.ErrHourBooked
+		}
+		if booking.TrainerUserID != trainerID {
+			booking.ComingAt, booking.Consent, booking.Move = time.Time{}, nil, nil
+		}
+		booking.TrainerUserID, booking.CoverFor = trainerID, coverFor
+		return nil
+	})
+}
+
+func (s *Store) SetConsent(_ context.Context, centerID, bookingID string, share bool) error {
+	return s.changeHour(centerID, bookingID, func(booking *port.Booking) error {
+		if booking.Status != string(schedule.StatusConfirmed) || booking.CoverFor == "" {
+			return schedule.ErrStatusChanged
+		}
+		booking.Consent = &share
+		return nil
+	})
+}
+
+func (s *Store) OpenOf(_ context.Context, centerID, trainerID string, after time.Time) ([]port.Booking, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []port.Booking{}
+	for _, booking := range s.bookings {
+		theirs := booking.TrainerUserID == trainerID || booking.CoverFor == trainerID
+		if booking.FitnessCenterID == centerID && theirs && schedule.HoldsSlot(schedule.Status(booking.Status)) && booking.EndsAt.After(after) {
+			out = append(out, s.named(booking))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].StartsAt.Before(out[j].StartsAt) })
+	return out, nil
+}
+
+func (s *Store) ClearHours(ctx context.Context, centerID, trainerID string) error {
+	return s.ReplaceRules(ctx, centerID, "", trainerID, nil)
+}
+
+func (s *Store) GiveSeries(_ context.Context, centerID, clientID, fromTrainerID, toTrainerID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, series := range s.series {
+		if series.FitnessCenterID == centerID && series.ClientUserID == clientID && series.TrainerUserID == fromTrainerID {
+			s.series[i].TrainerUserID = toTrainerID
+		}
+	}
+	return nil
+}
+
+func (s *Store) AddAudit(_ context.Context, centerID string, event port.AuditEvent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.audits = append(s.audits, auditEvent{CenterID: centerID, ActorID: event.ActorID, Action: event.Action, Entity: event.EntityType, EntityID: event.EntityID})
+	return nil
 }
 
 func (s *Store) SaveSeriesSkip(_ context.Context, centerID, branchID, seriesID, occurrence string) error {
@@ -337,48 +527,39 @@ func (s *Store) ReadNotification(_ context.Context, centerID, userID, noticeID s
 	return port.Notification{}, user.ErrNotFound
 }
 
-func (s *Store) SaveLog(_ context.Context, log port.SessionLog) error {
+func (s *Store) SaveLog(_ context.Context, log port.SessionLog, seen time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var booking *port.Booking
-	for i := range s.bookings {
-		if s.bookings[i].ID == log.BookingID && s.bookings[i].FitnessCenterID == log.FitnessCenterID {
-			booking = &s.bookings[i]
-			break
-		}
-	}
-	if booking == nil {
+	at := s.bookingAt(log.FitnessCenterID, log.BookingID)
+	if at < 0 {
 		return user.ErrNotFound
+	}
+	booking := s.bookings[at]
+	old := slices.IndexFunc(s.logs, func(saved port.SessionLog) bool { return saved.BookingID == log.BookingID })
+	var stored time.Time
+	if old >= 0 {
+		stored = s.logs[old].UpdatedAt
+	}
+	if err := schedule.CanWriteLog(schedule.Status(booking.Status), old >= 0); err != nil {
+		return err
+	}
+	if err := schedule.CheckLogVersion(old >= 0, stored, seen); err != nil {
+		return err
 	}
 	log.BranchID = booking.BranchID
 	if log.UpdatedAt.IsZero() {
 		log.UpdatedAt = time.Now().UTC()
 	}
-	replaced := false
-	for i := range s.logs {
-		if s.logs[i].BookingID == log.BookingID {
-			log.ID = s.logs[i].ID
-			s.logs[i] = log
-			replaced = true
-		}
-	}
-	if !replaced {
-		if log.ID == "" {
-			return user.ErrNotFound
-		}
+	if old >= 0 {
+		log.ID = s.logs[old].ID
+		s.logs[old] = log
+	} else {
 		s.logs = append(s.logs, log)
 	}
-	if schedule.HoldsSlot(schedule.Status(booking.Status)) {
-		kept := make([]heldHour, 0, len(s.held))
-		for _, hour := range s.held {
-			if hour.TrainerID == booking.TrainerUserID && hour.StartsAt.Equal(booking.StartsAt) {
-				continue
-			}
-			kept = append(kept, hour)
-		}
-		s.held = kept
+	s.setStatus(at, schedule.StatusCompleted)
+	if old < 0 {
+		s.finish(at, booking.TrainerUserID, schedule.Outcome{Status: schedule.StatusCompleted, Counts: true})
 	}
-	booking.Status = string(schedule.StatusCompleted)
 	s.audits = append(s.audits, auditEvent{
 		ID: log.ID, CenterID: log.FitnessCenterID, ActorID: booking.TrainerUserID,
 		Action: "session_log", Entity: "session_log", EntityID: log.ID,
@@ -397,32 +578,6 @@ func (s *Store) FindLog(_ context.Context, centerID, bookingID string) (port.Ses
 	return port.SessionLog{}, user.ErrNotFound
 }
 
-func (s *Store) SaveSolo(_ context.Context, plan port.SoloPlan) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	next := make([]port.SoloPlan, 0, len(s.solos))
-	for _, existing := range s.solos {
-		if existing.FitnessCenterID == plan.FitnessCenterID && existing.ClientUserID == plan.ClientUserID && existing.PlanDate == plan.PlanDate {
-			continue
-		}
-		next = append(next, existing)
-	}
-	next = append(next, plan)
-	s.solos = next
-	return nil
-}
-
-func (s *Store) FindSolo(_ context.Context, centerID, clientID, planDate string) (port.SoloPlan, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, plan := range s.solos {
-		if plan.FitnessCenterID == centerID && plan.ClientUserID == clientID && plan.PlanDate == planDate {
-			return plan, nil
-		}
-	}
-	return port.SoloPlan{}, user.ErrNotFound
-}
-
 func (s *Store) AssignedClients(_ context.Context, centerID, trainerID string) ([]port.AssignedClient, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -437,6 +592,7 @@ func (s *Store) AssignedClients(_ context.Context, centerID, trainerID string) (
 		}
 		out = append(out, port.AssignedClient{UserID: assignment.ClientUserID, DisplayName: name})
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].DisplayName < out[j].DisplayName })
 	return out, nil
 }
 

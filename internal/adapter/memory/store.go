@@ -6,46 +6,68 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vickydk/weekset-api/internal/domain/push"
+	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/user"
 	"github.com/vickydk/weekset-api/internal/port"
 )
 
 // Store is the account, the refresh family, and password resets.
 type Store struct {
-	mu          sync.Mutex
-	users       map[string]user.User
-	byEmail     map[string]string
-	refresh     []port.RefreshToken
-	resets      []port.PasswordReset
-	members     map[string][]port.MembershipView
-	branches    []port.Branch
-	centers     []storedCenter
-	invites     []port.Invite
-	memberIDs   map[string]string
-	assignments map[string]port.Assignment
-	zones       map[string]string
-	rules       []port.AvailabilityRule
-	exceptions  []port.AvailabilityException
-	held        []heldHour
-	bookings    []port.Booking
-	series      []port.Series
-	skips       []string
-	notices     []port.Notification
-	logs        []port.SessionLog
-	solos       []port.SoloPlan
-	audits      []auditEvent
-	lastMail    string
+	mu           sync.Mutex
+	users        map[string]user.User
+	byEmail      map[string]string
+	refresh      []port.RefreshToken
+	resets       []port.PasswordReset
+	members      map[string][]port.MembershipView
+	branches     []port.Branch
+	centers      []storedCenter
+	invites      []port.Invite
+	memberIDs    map[string]string
+	assignments  map[string]port.Assignment
+	zones        map[string]string
+	rules        []port.AvailabilityRule
+	exceptions   []port.AvailabilityException
+	clock        func() time.Time
+	devices      []port.Device
+	queue        []port.PushDelivery
+	pushSettings map[string]push.Settings
+	deletions    []string
+	bookings     []port.Booking
+	series       []port.Series
+	skips        []string
+	notices      []port.Notification
+	logs         []port.SessionLog
+	solos        []port.SoloPlan
+	audits       []auditEvent
+	policies     map[string]schedule.Policy
+	ledger       []port.LedgerEntry
+	validUntil   map[string]string
+	lowNoticed   map[string]string
+	untilNoticed map[string]string
+	profiles     map[string]port.TrainingProfile
+	owners       map[string]string
+	soloLogs     map[string]port.SoloLog
+	links        []clientInvite
+	lastMail     string
 }
 
 // NewStore is empty.
 func NewStore() *Store {
 	return &Store{
-		users:       map[string]user.User{},
-		byEmail:     map[string]string{},
-		members:     map[string][]port.MembershipView{},
-		memberIDs:   map[string]string{},
-		assignments: map[string]port.Assignment{},
-		zones:       map[string]string{},
+		users:        map[string]user.User{},
+		byEmail:      map[string]string{},
+		members:      map[string][]port.MembershipView{},
+		memberIDs:    map[string]string{},
+		assignments:  map[string]port.Assignment{},
+		zones:        map[string]string{},
+		policies:     map[string]schedule.Policy{},
+		validUntil:   map[string]string{},
+		lowNoticed:   map[string]string{},
+		untilNoticed: map[string]string{},
+		soloLogs:     map[string]port.SoloLog{},
+		profiles:     map[string]port.TrainingProfile{},
+		owners:       map[string]string{},
 	}
 }
 
@@ -78,6 +100,19 @@ func (s *Store) FindByID(_ context.Context, id string) (user.User, error) {
 		return user.User{}, user.ErrNotFound
 	}
 	return account, nil
+}
+
+// Rename changes the name other people see.
+func (s *Store) Rename(_ context.Context, id, displayName string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	account, ok := s.users[id]
+	if !ok {
+		return user.ErrNotFound
+	}
+	account.DisplayName = displayName
+	s.users[id] = account
+	return nil
 }
 
 func (s *Store) UpdatePassword(_ context.Context, id, passwordHash string) error {

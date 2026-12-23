@@ -19,7 +19,7 @@ import (
 const accessForTest = 15 * 60 * 1000000000
 
 func TestRegisterAndLoginLookTheSameWhenPasswordIsWrong(t *testing.T) {
-	e := NewRouter()
+	e := NewRouter(nil)
 	MountAuth(e, testAuth())
 
 	rec := postJSON(t, e, "/v1/auth/register", map[string]string{

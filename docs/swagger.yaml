@@ -1,0 +1,4614 @@
+definitions:
+  ErrorDetail:
+    properties:
+      code:
+        example: unauthorized
+        type: string
+      message:
+        example: unauthorized
+        type: string
+    type: object
+  ErrorResponse:
+    properties:
+      error:
+        $ref: '#/definitions/ErrorDetail'
+    type: object
+  StatusResponse:
+    properties:
+      status:
+        example: ok
+        type: string
+    type: object
+  internal_adapter_http.assignBody:
+    properties:
+      client_user_id:
+        example: 00000000-0000-4000-8000-0000000000c1
+        type: string
+      trainer_user_id:
+        example: 00000000-0000-4000-8000-0000000000d1
+        type: string
+    type: object
+  internal_adapter_http.bookingBody:
+    properties:
+      ends_at:
+        example: "2026-11-23T01:00:00Z"
+        type: string
+      starts_at:
+        example: "2026-11-23T00:00:00Z"
+        type: string
+    type: object
+  internal_adapter_http.branchDTO:
+    properties:
+      id:
+        example: 00000000-0000-4000-8000-0000000000c1
+        type: string
+      name:
+        example: Squat
+        type: string
+    type: object
+  internal_adapter_http.branchesBody:
+    properties:
+      branch_ids:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_adapter_http.clientInviteBody:
+    properties:
+      client_name:
+        example: Maya
+        type: string
+    type: object
+  internal_adapter_http.codeBody:
+    properties:
+      code:
+        example: 1f2e3d4c5b6a7980
+        type: string
+    type: object
+  internal_adapter_http.consentBody:
+    properties:
+      share:
+        example: true
+        type: boolean
+    type: object
+  internal_adapter_http.crashBody:
+    properties:
+      frames:
+        example:
+        - package:weekset/app.dart 12:3
+        items:
+          type: string
+        type: array
+      platform:
+        example: ios
+        type: string
+      type:
+        example: StateError
+        type: string
+      version:
+        example: 1.0.0+1
+        type: string
+    type: object
+  internal_adapter_http.deviceBody:
+    properties:
+      language:
+        example: id
+        type: string
+      platform:
+        example: ios
+        type: string
+      token:
+        example: opaque
+        type: string
+    type: object
+  internal_adapter_http.displayNameBody:
+    properties:
+      display_name:
+        example: Maya
+        type: string
+    type: object
+  internal_adapter_http.emailBody:
+    properties:
+      email:
+        example: maya@example.com
+        type: string
+    type: object
+  internal_adapter_http.entryBody:
+    properties:
+      delta:
+        example: 10
+        type: integer
+      note:
+        example: Slow on the way down
+        type: string
+      reason:
+        example: added
+        type: string
+    type: object
+  internal_adapter_http.exceptionBody:
+    properties:
+      ends_at:
+        example: "2026-11-23T01:00:00Z"
+        type: string
+      starts_at:
+        example: "2026-11-23T00:00:00Z"
+        type: string
+    type: object
+  internal_adapter_http.inviteBody:
+    properties:
+      branch_id:
+        example: 00000000-0000-4000-8000-0000000000b1
+        type: string
+      branch_ids:
+        items:
+          type: string
+        type: array
+      email:
+        example: maya@example.com
+        type: string
+      role:
+        example: client
+        type: string
+    type: object
+  internal_adapter_http.logBody:
+    properties:
+      exercises:
+        items:
+          $ref: '#/definitions/internal_adapter_http.logExercise'
+        type: array
+      expected_updated_at:
+        description: |-
+          ExpectedUpdatedAt is the updated_at of the log being edited. It is left
+          out for a first log.
+        example: "2026-11-23T01:05:00.123Z"
+        type: string
+      note:
+        example: Slow on the way down
+        type: string
+    type: object
+  internal_adapter_http.logExercise:
+    properties:
+      name:
+        example: Squat
+        type: string
+      sets:
+        items:
+          $ref: '#/definitions/internal_adapter_http.logSet'
+        type: array
+    type: object
+  internal_adapter_http.logSet:
+    properties:
+      load:
+        example: "47.5"
+        type: string
+      reps:
+        example: 5
+        type: integer
+      unit:
+        example: kg
+        type: string
+    type: object
+  internal_adapter_http.loginBody:
+    properties:
+      email:
+        example: maya@example.com
+        type: string
+      password:
+        example: a long password
+        type: string
+    type: object
+  internal_adapter_http.meResponse:
+    properties:
+      account_type:
+        example: client
+        type: string
+      display_name:
+        example: Maya
+        type: string
+      email:
+        example: maya@example.com
+        type: string
+      id:
+        example: 00000000-0000-4000-8000-0000000000c1
+        type: string
+      memberships:
+        items:
+          $ref: '#/definitions/internal_adapter_http.membershipDTO'
+        type: array
+    type: object
+  internal_adapter_http.membershipDTO:
+    properties:
+      branch_id:
+        example: 00000000-0000-4000-8000-0000000000b1
+        type: string
+      branch_name:
+        example: Downtown
+        type: string
+      branches:
+        items:
+          $ref: '#/definitions/internal_adapter_http.branchDTO'
+        type: array
+      center_name:
+        example: Harbor
+        type: string
+      fitness_center_id:
+        example: 00000000-0000-4000-8000-0000000000a1
+        type: string
+      role:
+        example: client
+        type: string
+      status:
+        example: active
+        type: string
+      trainer_user_id:
+        example: 00000000-0000-4000-8000-0000000000d1
+        type: string
+    type: object
+  internal_adapter_http.nameBody:
+    properties:
+      name:
+        example: Squat
+        type: string
+      timezone:
+        example: Asia/Jakarta
+        type: string
+    type: object
+  internal_adapter_http.offboardBody:
+    properties:
+      clients:
+        items:
+          $ref: '#/definitions/internal_adapter_http.offboardChoice'
+        type: array
+    type: object
+  internal_adapter_http.offboardChoice:
+    properties:
+      action:
+        example: assign
+        type: string
+      client_user_id:
+        example: 00000000-0000-4000-8000-0000000000c1
+        type: string
+      trainer_user_id:
+        example: 00000000-0000-4000-8000-0000000000d1
+        type: string
+    type: object
+  internal_adapter_http.openCenterBody:
+    properties:
+      branch_name:
+        example: Downtown
+        type: string
+      center_name:
+        example: Harbor
+        type: string
+      display_name:
+        example: Maya
+        type: string
+      email:
+        example: maya@example.com
+        type: string
+      password:
+        example: a long password
+        type: string
+      timezone:
+        example: Asia/Jakarta
+        type: string
+    type: object
+  internal_adapter_http.passwordBody:
+    properties:
+      current_password:
+        example: a long password
+        type: string
+      new_password:
+        example: another long password
+        type: string
+    type: object
+  internal_adapter_http.policyBody:
+    properties:
+      cancel_cutoff_hours:
+        example: 12
+        type: integer
+      late_cancel_counts:
+        example: true
+        type: boolean
+      no_show_counts:
+        example: true
+        type: boolean
+    type: object
+  internal_adapter_http.profileBody:
+    properties:
+      goal:
+        example: Run 10 km
+        type: string
+      limits:
+        example: Left knee
+        type: string
+    type: object
+  internal_adapter_http.refreshBody:
+    properties:
+      refresh_token:
+        example: opaque
+        type: string
+    type: object
+  internal_adapter_http.registerBody:
+    properties:
+      account_type:
+        example: client
+        type: string
+      display_name:
+        example: Maya
+        type: string
+      email:
+        example: maya@example.com
+        type: string
+      password:
+        example: a long password
+        type: string
+    type: object
+  internal_adapter_http.reportBody:
+    properties:
+      note:
+        example: I did not train that day
+        type: string
+    type: object
+  internal_adapter_http.resetBody:
+    properties:
+      password:
+        example: a long password
+        type: string
+      token:
+        example: opaque
+        type: string
+    type: object
+  internal_adapter_http.resultBody:
+    properties:
+      exercises:
+        items:
+          $ref: '#/definitions/internal_adapter_http.resultExercise'
+        type: array
+      finished:
+        example: false
+        type: boolean
+      note:
+        example: Slow on the way down
+        type: string
+    type: object
+  internal_adapter_http.resultExercise:
+    properties:
+      name:
+        example: Squat
+        type: string
+      sets:
+        items:
+          $ref: '#/definitions/internal_adapter_http.resultSet'
+        type: array
+    type: object
+  internal_adapter_http.resultSet:
+    properties:
+      done:
+        example: true
+        type: boolean
+      load:
+        example: "47.5"
+        type: string
+      reps:
+        example: 5
+        type: integer
+    type: object
+  internal_adapter_http.sessionResponse:
+    properties:
+      access_token:
+        example: jwt
+        type: string
+      account_type:
+        example: client
+        type: string
+      display_name:
+        example: Maya
+        type: string
+      email:
+        example: maya@example.com
+        type: string
+      expires_in:
+        example: 900
+        type: integer
+      id:
+        example: 00000000-0000-4000-8000-0000000000c1
+        type: string
+      memberships:
+        items:
+          $ref: '#/definitions/internal_adapter_http.membershipDTO'
+        type: array
+      refresh_token:
+        example: opaque
+        type: string
+    type: object
+  internal_adapter_http.settingsBody:
+    properties:
+      changes:
+        example: true
+        type: boolean
+      reminders:
+        example: true
+        type: boolean
+      requests:
+        example: true
+        type: boolean
+    type: object
+  internal_adapter_http.skipBody:
+    properties:
+      ends_at:
+        example: "2026-11-23T01:00:00Z"
+        type: string
+      occurrence_on:
+        example: "2026-11-23"
+        type: string
+      starts_at:
+        example: "2026-11-23T00:00:00Z"
+        type: string
+    type: object
+  internal_adapter_http.soloBody:
+    properties:
+      client_user_id:
+        example: 00000000-0000-4000-8000-0000000000c1
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/internal_adapter_http.soloItem'
+        type: array
+      plan_date:
+        example: "2026-11-24"
+        type: string
+      replace_logged:
+        description: ReplaceLogged confirms a new plan for a day the client already
+          logged.
+        example: false
+        type: boolean
+    type: object
+  internal_adapter_http.soloItem:
+    properties:
+      name:
+        example: Squat
+        type: string
+      reps:
+        example: 5
+        type: integer
+      rest_seconds:
+        example: 60
+        type: integer
+      sets:
+        example: 3
+        type: integer
+      slug:
+        example: squat
+        type: string
+    type: object
+  internal_adapter_http.substituteBody:
+    properties:
+      trainer_user_id:
+        example: 00000000-0000-4000-8000-0000000000d1
+        type: string
+    type: object
+  internal_adapter_http.templateBody:
+    properties:
+      windows:
+        items:
+          $ref: '#/definitions/internal_adapter_http.templateWindow'
+        type: array
+    type: object
+  internal_adapter_http.templateWindow:
+    properties:
+      local_end:
+        example: "08:00"
+        type: string
+      local_start:
+        example: "07:00"
+        type: string
+      weekday:
+        example: 1
+        type: integer
+    type: object
+  internal_adapter_http.tokenBody:
+    properties:
+      token:
+        example: opaque
+        type: string
+    type: object
+  internal_adapter_http.validUntilBody:
+    properties:
+      valid_until:
+        example: "2027-03-31"
+        type: string
+    type: object
+  internal_adapter_http.workspaceBody:
+    properties:
+      display_name:
+        example: Maya
+        type: string
+      email:
+        example: maya@example.com
+        type: string
+      password:
+        example: a long password
+        type: string
+      timezone:
+        example: Asia/Jakarta
+        type: string
+      workplace_name:
+        example: Alex Gym
+        type: string
+    type: object
+info:
+  contact: {}
+  description: Sessions, balances and logs for a trainer and their clients. Every
+    time is UTC. The role and the center come from the membership, never from a body.
+  title: Weekset API
+  version: "1"
+paths:
+  /health:
+    get:
+      description: Process is up. The Flutter app does not call this. Use it for probes.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/StatusResponse'
+      summary: Liveness
+      tags:
+      - Health
+  /ready:
+    get:
+      description: The process can serve and the database answers. The Flutter app
+        does not call this.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/StatusResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Readiness
+      tags:
+      - Health
+  /v1/assignments:
+    post:
+      consumes:
+      - application/json
+      description: Manager or center account. Sessions that are already booked stay
+        with the trainer who has them.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.assignBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Give a client a trainer
+      tags:
+      - People
+  /v1/auth/login:
+    post:
+      consumes:
+      - application/json
+      description: A wrong email and a wrong password give the same 401. Keep both
+        tokens in secure storage.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.loginBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_adapter_http.sessionResponse'
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "429":
+          description: Too many tries. Wait a minute
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Sign in
+      tags:
+      - Auth
+  /v1/auth/logout:
+    post:
+      consumes:
+      - application/json
+      description: Remove the phone with DELETE /v1/devices/{id} first. Then delete
+        the stored tokens, whatever this answers.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.refreshBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Sign out
+      tags:
+      - Auth
+  /v1/auth/password/forgot:
+    post:
+      consumes:
+      - application/json
+      description: Always answers 204, so it does not tell whether the account exists.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.emailBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "429":
+          description: Too many tries. Wait a minute
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Ask for a reset email
+      tags:
+      - Auth
+  /v1/auth/password/reset:
+    post:
+      consumes:
+      - application/json
+      description: The code works once, for 24 hours. The error code is reset_invalid
+        when it does not. Every phone is signed out.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.resetBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Choose a new password with the emailed code
+      tags:
+      - Auth
+  /v1/auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: Call once when a request answers 401. Replace both tokens. On 401
+        here, sign out. A token works once, so share one renewal between requests.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.refreshBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_adapter_http.sessionResponse'
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Renew the session
+      tags:
+      - Auth
+  /v1/auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Creates the account without a membership. Keep both tokens in secure
+        storage. The role comes from a membership, never from this body.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.registerBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_adapter_http.sessionResponse'
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "429":
+          description: Too many tries. Wait a minute
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Register a client, trainer or manager
+      tags:
+      - Auth
+  /v1/availability:
+    get:
+      description: A client reads the hours of the assigned trainer. An hour that
+        is booked, or held by a waiting move, is left out.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: from
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: to
+        in: query
+        name: to
+        required: true
+        type: string
+      - description: trainer_id
+        in: query
+        name: trainer_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Open hours
+      tags:
+      - Hours
+  /v1/availability/exceptions:
+    post:
+      consumes:
+      - application/json
+      description: Trainer only. Closes one date without changing the week.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.exceptionBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Close one hour
+      tags:
+      - Hours
+  /v1/availability/exceptions/{id}:
+    delete:
+      description: Trainer only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Open a closed hour again
+      tags:
+      - Hours
+  /v1/availability/template:
+    put:
+      consumes:
+      - application/json
+      description: Trainer only. The list is the whole week, in the center's time.
+        0 is Sunday.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.templateBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Replace the weekly hours
+      tags:
+      - Hours
+  /v1/balance:
+    get:
+      description: A client reads their own. A trainer names a client. started is
+        false until the trainer adds the first number.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Sessions left
+      tags:
+      - Balance
+  /v1/balance/entries/{id}/report:
+    post:
+      consumes:
+      - application/json
+      description: Client only. Tells the trainer. note can stay empty, and the trainer
+        reads it as client_note of that row.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.reportBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Report a wrong row
+      tags:
+      - Balance
+  /v1/booking-series:
+    post:
+      consumes:
+      - application/json
+      description: Client only. Saves the free dates. conflicts lists the others with
+        the reason not_open or already_booked, so show both. 409 no_free_dates means
+        nothing was saved.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.bookingBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ask for the same hour for eight weeks
+      tags:
+      - Fixed week
+  /v1/booking-series/{id}/confirm:
+    post:
+      description: Trainer only. Answers every date that still waits.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Confirm or decline a fixed week
+      tags:
+      - Fixed week
+  /v1/booking-series/{id}/decline:
+    post:
+      description: Trainer only. Answers every date that still waits.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Confirm or decline a fixed week
+      tags:
+      - Fixed week
+  /v1/booking-series/{id}/move:
+    post:
+      consumes:
+      - application/json
+      description: Client only. Works as a move of one session.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.skipBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Move one date of a fixed week
+      tags:
+      - Fixed week
+  /v1/booking-series/{id}/skip:
+    post:
+      consumes:
+      - application/json
+      description: Client only. The cancel rule applies to that date.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.skipBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Skip one date of a fixed week
+      tags:
+      - Fixed week
+  /v1/bookings:
+    get:
+      description: A client and a trainer read their own. cover is true when another
+        trainer takes the session, and pending_move is a new hour that waits.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: from
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: to
+        in: query
+        name: to
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The caller's sessions in a range
+      tags:
+      - Sessions
+    post:
+      consumes:
+      - application/json
+      description: Client only. The session waits for the trainer. On 409 hour_booked,
+        load the hours again.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.bookingBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ask for one hour
+      tags:
+      - Sessions
+  /v1/bookings/{id}:
+    get:
+      description: The client or the trainer of the session. Open an alert or an inbox
+        row with it.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One session
+      tags:
+      - Sessions
+  /v1/bookings/{id}/cancel:
+    post:
+      description: The trainer confirms or declines a request. Either person cancels.
+        Read cancel-preview before a cancel, and show it.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Confirm, decline or cancel
+      tags:
+      - Sessions
+  /v1/bookings/{id}/cancel-preview:
+    get:
+      description: Read before the confirmation. late and counts are the result if
+        the person cancels at this moment.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: What a cancel does now
+      tags:
+      - Sessions
+  /v1/bookings/{id}/coming:
+    post:
+      description: coming is the client's answer to a reminder. no-show and waive
+        are the trainer's. move/confirm and move/decline are the trainer's answer
+        to a new hour, and DELETE move takes the request back. 409 has a code that
+        says why.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One step in the life of a session
+      tags:
+      - Sessions
+  /v1/bookings/{id}/confirm:
+    post:
+      description: The trainer confirms or declines a request. Either person cancels.
+        Read cancel-preview before a cancel, and show it.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Confirm, decline or cancel
+      tags:
+      - Sessions
+  /v1/bookings/{id}/cover-consent:
+    put:
+      consumes:
+      - application/json
+      description: Client only. share covers the goal, the limits and the last session.
+        No answer means no, and the session goes ahead either way.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.consentBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Answer whether the cover trainer may read
+      tags:
+      - Cover
+  /v1/bookings/{id}/decline:
+    post:
+      description: The trainer confirms or declines a request. Either person cancels.
+        Read cancel-preview before a cancel, and show it.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Confirm, decline or cancel
+      tags:
+      - Sessions
+  /v1/bookings/{id}/free-trainers:
+    get:
+      description: Manager or center account. Trainers of the same branch who are
+        free at that hour.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Who can take one session
+      tags:
+      - Cover
+  /v1/bookings/{id}/log:
+    get:
+      description: The client, the trainer of the session, and the client's own trainer
+        after a cover. A cover trainer reads it for 24 hours after the session.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Read the session log
+      tags:
+      - Session log
+    put:
+      consumes:
+      - application/json
+      description: The trainer of the session. The first log completes it. Send expected_updated_at
+        when editing. On 409 log_changed or log_exists, read the log and let the trainer
+        choose. A load takes a dot or a comma.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.logBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save the session log
+      tags:
+      - Session log
+  /v1/bookings/{id}/log-draft:
+    get:
+      description: The trainer of the session. source is existing, last_session or
+        empty. ask_limits is true when a cover trainer may not read the limits.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: What the session log opens with
+      tags:
+      - Session log
+  /v1/bookings/{id}/move:
+    delete:
+      description: coming is the client's answer to a reminder. no-show and waive
+        are the trainer's. move/confirm and move/decline are the trainer's answer
+        to a new hour, and DELETE move takes the request back. 409 has a code that
+        says why.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One step in the life of a session
+      tags:
+      - Sessions
+    post:
+      consumes:
+      - application/json
+      description: Client only. A request moves at once. A confirmed session keeps
+        its hour until the trainer answers, and pending_move holds the new one until
+        expires_at. The client can ask until the start. While asked_in_time is true,
+        a cancel is free. 409 is move_waiting, cannot_move or hour_booked.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.bookingBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ask for a new hour
+      tags:
+      - Sessions
+  /v1/bookings/{id}/move/confirm:
+    post:
+      description: coming is the client's answer to a reminder. no-show and waive
+        are the trainer's. move/confirm and move/decline are the trainer's answer
+        to a new hour, and DELETE move takes the request back. 409 has a code that
+        says why.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One step in the life of a session
+      tags:
+      - Sessions
+  /v1/bookings/{id}/move/decline:
+    post:
+      description: coming is the client's answer to a reminder. no-show and waive
+        are the trainer's. move/confirm and move/decline are the trainer's answer
+        to a new hour, and DELETE move takes the request back. 409 has a code that
+        says why.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One step in the life of a session
+      tags:
+      - Sessions
+  /v1/bookings/{id}/no-show:
+    post:
+      description: coming is the client's answer to a reminder. no-show and waive
+        are the trainer's. move/confirm and move/decline are the trainer's answer
+        to a new hour, and DELETE move takes the request back. 409 has a code that
+        says why.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One step in the life of a session
+      tags:
+      - Sessions
+  /v1/bookings/{id}/substitute:
+    post:
+      consumes:
+      - application/json
+      description: Manager or center account. The client's own trainer stays the same.
+        Everybody concerned is told. On 409 hour_booked, load the free trainers again.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.substituteBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Give one session to another trainer
+      tags:
+      - Cover
+  /v1/bookings/{id}/training-profile:
+    get:
+      description: The trainer of the session. When shared is false the fields are
+        empty, so tell the trainer to ask first.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Goal and limits for one session
+      tags:
+      - Cover
+  /v1/bookings/{id}/waive:
+    post:
+      description: coming is the client's answer to a reminder. no-show and waive
+        are the trainer's. move/confirm and move/decline are the trainer's answer
+        to a new hour, and DELETE move takes the request back. 409 has a code that
+        says why.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One step in the life of a session
+      tags:
+      - Sessions
+  /v1/branches:
+    get:
+      description: Center account only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List the branches
+      tags:
+      - Center
+    post:
+      consumes:
+      - application/json
+      description: Center account only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.nameBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Add a branch
+      tags:
+      - Center
+  /v1/branches/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: Center account only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.nameBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Rename a branch
+      tags:
+      - Center
+  /v1/client-invites:
+    get:
+      description: Without the tokens.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The open invites
+      tags:
+      - Clients
+    post:
+      consumes:
+      - application/json
+      description: A trainer in their own workplace. token and link are in the answer
+        once. link is empty until the domain is set, so show the token as a code.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.clientInviteBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Make an invite for one client
+      tags:
+      - Clients
+  /v1/client-invites/{id}:
+    delete:
+      description: It joins nobody from now on.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Stop an invite
+      tags:
+      - Clients
+  /v1/client-invites/accept:
+    post:
+      consumes:
+      - application/json
+      description: Client only. 409 client_account_only means the person is signed
+        in with another kind of account.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.tokenBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Join the trainer
+      tags:
+      - Clients
+  /v1/client-invites/preview:
+    get:
+      description: Needs no account. The error code is invite_invalid, invite_expired
+        or invite_used.
+      parameters:
+      - description: token
+        in: query
+        name: token
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "429":
+          description: Too many tries. Wait a minute
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Who an invite connects to
+      tags:
+      - Clients
+  /v1/clients:
+    get:
+      description: Trainer only, with the next session of each.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The trainer's clients
+      tags:
+      - Clients
+  /v1/clients/{id}:
+    get:
+      description: Trainer only, with the next and the recent sessions.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One client
+      tags:
+      - Clients
+  /v1/clients/{id}/balance:
+    get:
+      description: A client reads their own. A trainer names a client. started is
+        false until the trainer adds the first number.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Sessions left
+      tags:
+      - Balance
+  /v1/clients/{id}/balance/entries:
+    post:
+      consumes:
+      - application/json
+      description: Trainer only. A correction needs a note.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.entryBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Add sessions or correct a mistake
+      tags:
+      - Balance
+  /v1/clients/{id}/balance/valid-until:
+    put:
+      consumes:
+      - application/json
+      description: Trainer only. An empty date clears it.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.validUntilBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Set or clear the end date
+      tags:
+      - Balance
+  /v1/clients/{id}/progress:
+    get:
+      description: A client reads their own. A trainer names a client.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Every exercise with its best load
+      tags:
+      - Progress
+  /v1/clients/{id}/progress/{key}:
+    get:
+      description: A client reads their own. A trainer names a client. key is exercise_key,
+        escaped.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: exercise_key
+        in: path
+        name: key
+        required: true
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One exercise over time
+      tags:
+      - Progress
+  /v1/clients/{id}/training-profile:
+    get:
+      description: A client reads their own. A trainer names a client. checked_on
+        is when somebody last checked it.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Goal and limits
+      tags:
+      - Goal and limits
+    put:
+      consumes:
+      - application/json
+      description: The client or the assigned trainer. Saving the same text is a new
+        check.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.profileBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save the goal and limits
+      tags:
+      - Goal and limits
+  /v1/crash-reports:
+    post:
+      consumes:
+      - application/json
+      description: Send the type of the error and where it happened, never its message.
+        The log keeps no person with it.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.crashBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "429":
+          description: Wait a minute
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Record a crash
+      tags:
+      - App
+  /v1/devices:
+    put:
+      consumes:
+      - application/json
+      description: Call after the person allows alerts, after sign-in, and when the
+        token or the language changes. Keep the id for sign-out.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.deviceBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save this phone for alerts
+      tags:
+      - Alerts
+  /v1/devices/{id}:
+    delete:
+      description: Call before sign-out.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Stop alerts on this phone
+      tags:
+      - Alerts
+  /v1/exercises:
+    get:
+      description: Twelve movements. loop_url, poster_url and cue are null until a
+        trainer approved them.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The exercise library
+      tags:
+      - Solo day
+  /v1/fitness-centers:
+    patch:
+      consumes:
+      - application/json
+      description: Center account only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.nameBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Rename the center or change its time zone
+      tags:
+      - Center
+    post:
+      consumes:
+      - application/json
+      description: Creates the center account, the center and the first branch. Keep
+        both tokens in secure storage.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.openCenterBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_adapter_http.sessionResponse'
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "429":
+          description: Too many tries. Wait a minute
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Open a fitness center
+      tags:
+      - Center
+  /v1/history:
+    get:
+      description: A client reads their own. A trainer names a client with client_id.
+        Send next_before as before to read the next page.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: client_id
+        in: query
+        name: client_id
+        type: string
+      - description: before
+        in: query
+        name: before
+        type: string
+      - description: limit
+        in: query
+        name: limit
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Finished sessions, newest first
+      tags:
+      - Sessions
+  /v1/home:
+    get:
+      description: Choose the words from question_code, empty_code, action_code and
+        the attention code. The English texts stay for older apps.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The first tab
+      tags:
+      - Home
+  /v1/invites:
+    post:
+      consumes:
+      - application/json
+      description: The code is in the answer once. Show it, and do not store it.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.inviteBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Invite a person
+      tags:
+      - People
+  /v1/invites/accept:
+    post:
+      consumes:
+      - application/json
+      description: Makes the invited account a member. The error code is invite_invalid
+        when the code does not work.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.codeBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "429":
+          description: Too many tries. Wait a minute
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Use a code from a club
+      tags:
+      - People
+  /v1/me:
+    get:
+      description: Call at start to learn the memberships. An empty list opens the
+        locked screen.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_adapter_http.meResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The signed-in person
+      tags:
+      - Account
+    patch:
+      consumes:
+      - application/json
+      description: The email stays as it was registered. Read GET /v1/me again afterwards.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.displayNameBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Change your own name
+      tags:
+      - Account
+  /v1/me/deletion-request:
+    post:
+      description: For every kind of account. A second request changes nothing. Show
+        Request sent, without a promised number of days.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ask to delete the account
+      tags:
+      - Account
+  /v1/me/password:
+    post:
+      consumes:
+      - application/json
+      description: Every phone is signed out, so sign in again. The code wrong_password
+        means the current password does not match.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.passwordBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Change the password
+      tags:
+      - Account
+  /v1/notification-settings:
+    get:
+      description: Everything is on until the person chooses.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: What the person wants to hear about
+      tags:
+      - Alerts
+    put:
+      consumes:
+      - application/json
+      description: Send all three. reminders are planned on the phone.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.settingsBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save the choices
+      tags:
+      - Alerts
+  /v1/notifications:
+    get:
+      description: Open booking_id when it is there, and client_user_id otherwise.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The in-app updates
+      tags:
+      - Updates
+  /v1/notifications/{id}/read:
+    post:
+      description: Answers what to open.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Mark one update read
+      tags:
+      - Updates
+  /v1/people:
+    get:
+      description: Manager or center account.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The people and the open codes
+      tags:
+      - People
+  /v1/people/{user_id}:
+    delete:
+      description: Manager or center account. 409 has_sessions means a trainer still
+        has future sessions, so open the removal checklist.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove a person
+      tags:
+      - People
+    patch:
+      consumes:
+      - application/json
+      description: Center account only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: user_id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.branchesBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Choose a manager's branches
+      tags:
+      - People
+  /v1/people/{user_id}/offboard:
+    post:
+      consumes:
+      - application/json
+      description: 'Manager or center account. One choice for each client: assign
+        or cancel. A session whose new trainer is busy is cancelled, and no cancel
+        here uses a session. 409 choice_missing means the list changed, so load the
+        check again.'
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: user_id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.offboardBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: integer
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove a trainer
+      tags:
+      - Cover
+  /v1/people/{user_id}/removal-check:
+    get:
+      description: Manager or center account. Every client in the list needs a choice.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: What a trainer still holds
+      tags:
+      - Cover
+  /v1/people/{user_id}/restore:
+    post:
+      description: Manager or center account.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: End a suspension
+      tags:
+      - People
+  /v1/people/{user_id}/suspend:
+    post:
+      description: Manager or center account. Only this center is blocked.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Suspend a person
+      tags:
+      - People
+  /v1/progress:
+    get:
+      description: A client reads their own. A trainer names a client.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Every exercise with its best load
+      tags:
+      - Progress
+  /v1/progress/{key}:
+    get:
+      description: A client reads their own. A trainer names a client. key is exercise_key,
+        escaped.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: exercise_key
+        in: path
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One exercise over time
+      tags:
+      - Progress
+  /v1/reports/weekly:
+    get:
+      description: Manager for the selected branch. The center account for every branch,
+        or the one in X-Weekset-Branch. week_start is a Monday. sessions are the rows
+        behind the totals. A trainer and a client get 404.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: week_start
+        in: query
+        name: week_start
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The week in counts
+      tags:
+      - Manager
+  /v1/session-policy:
+    get:
+      description: Trainer only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The cancel rule
+      tags:
+      - Session rules
+    put:
+      consumes:
+      - application/json
+      description: Trainer only. It counts for sessions booked from now on.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.policyBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Change the cancel rule
+      tags:
+      - Session rules
+  /v1/solo-plans:
+    delete:
+      description: Trainer only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: client_id
+        in: query
+        name: client_id
+        required: true
+        type: string
+      - description: date
+        in: query
+        name: date
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a solo day
+      tags:
+      - Solo day
+    get:
+      description: A client reads their own. A trainer names client_user_id.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: client_user_id
+        in: query
+        name: client_user_id
+        type: string
+      - description: date
+        in: query
+        name: date
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Read a solo day
+      tags:
+      - Solo day
+    post:
+      consumes:
+      - application/json
+      description: Trainer only. It replaces the plan of that date. 409 solo_logged
+        means the client already logged it, so ask before sending replace_logged.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.soloBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Plan a solo day
+      tags:
+      - Solo day
+  /v1/solo-plans/{id}/log:
+    get:
+      description: The client and the assigned trainer.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Read what the client did
+      tags:
+      - Solo day
+    put:
+      consumes:
+      - application/json
+      description: Client only. Send it again after each tick. finished tells the
+        trainer.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.resultBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save what the client did
+      tags:
+      - Solo day
+  /v1/solo-plans/clients:
+    get:
+      description: Trainer only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Clients who can get a solo day
+      tags:
+      - Solo day
+  /v1/solo-plans/upcoming:
+    get:
+      description: Client only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The next solo days
+      tags:
+      - Solo day
+  /v1/timetable:
+    get:
+      description: Manager and center account. Who, when and how it ended. Nothing
+        about the training.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: from
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: to
+        in: query
+        name: to
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: This role cannot do this
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The sessions of a branch
+      tags:
+      - Manager
+  /v1/trainer-workspaces:
+    post:
+      consumes:
+      - application/json
+      description: Creates the account, a workplace and the membership together. Take
+        the time zone from the phone. Keep both tokens in secure storage.
+      parameters:
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.workspaceBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_adapter_http.sessionResponse'
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Something changed meanwhile. Branch on error.code
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "429":
+          description: Too many tries. Wait a minute
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Start as a trainer without a club
+      tags:
+      - Clients
+  /v1/training-profile:
+    delete:
+      description: Client only.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete the goal and limits
+      tags:
+      - Goal and limits
+    get:
+      description: A client reads their own. A trainer names a client. checked_on
+        is when somebody last checked it.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Goal and limits
+      tags:
+      - Goal and limits
+    put:
+      consumes:
+      - application/json
+      description: The client or the assigned trainer. Saving the same text is a new
+        check.
+      parameters:
+      - description: The selected center, for a person with more than one
+        in: header
+        name: X-Weekset-Center
+        type: string
+      - description: The selected branch, for a manager or the center account
+        in: header
+        name: X-Weekset-Branch
+        type: string
+      - description: body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_adapter_http.profileBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: The body or a parameter is not valid
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Renew the session, then try once more
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: It does not exist, or it is not the caller's
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save the goal and limits
+      tags:
+      - Goal and limits
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

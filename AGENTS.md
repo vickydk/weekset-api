@@ -138,3 +138,10 @@ For repo-wide process (PRs, what to run before opening a PR), prefer
 this file. If **CLAUDE.md** or a Cursor rule says something
 substantively different from this file, treat that as a stale pointer
 — follow this file and flag the discrepancy.
+
+# Release and services
+
+- `api migrate` (or `make migrate`) applies the migrations and stops. Run it as a release step, before the new version starts.
+- Outside development the API refuses to start without a private `JWT_SECRET` of at least 32 characters and the SMTP settings. `.env.example` lists every variable.
+- Firebase is used only to send push alerts. It is never used for sign-in. Without `FIREBASE_CREDENTIALS_FILE` no push is sent, and everything else works.
+- `make swagger` regenerates `docs/`. `TestEveryRouteIsInTheDocs` fails when a route is missing there. `/docs/index.html` is served only in development.

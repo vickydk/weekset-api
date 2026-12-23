@@ -32,7 +32,11 @@ type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (user.User, error)
 	FindByID(ctx context.Context, id string) (user.User, error)
 	UpdatePassword(ctx context.Context, id, passwordHash string) error
+	Rename(ctx context.Context, id, displayName string) error
 	Memberships(ctx context.Context, userID string) ([]MembershipView, error)
+	// RequestDeletion notes that the person wants the account deleted. A second
+	// request changes nothing.
+	RequestDeletion(ctx context.Context, userID string) error
 }
 
 // RefreshToken is one stored opaque token.

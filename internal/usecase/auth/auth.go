@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/vickydk/weekset-api/internal/domain/user"
+	"github.com/vickydk/weekset-api/internal/platform/logger"
 	"github.com/vickydk/weekset-api/internal/platform/password"
 	"github.com/vickydk/weekset-api/internal/platform/token"
 	"github.com/vickydk/weekset-api/internal/port"
@@ -143,7 +144,29 @@ func (s *Service) Forgot(ctx context.Context, email string) error {
 	if err := s.Resets.SaveReset(ctx, reset); err != nil {
 		return err
 	}
-	return s.Mailer.SendPasswordReset(ctx, account.Email, raw)
+	if err := s.Mailer.SendPasswordReset(ctx, account.Email, raw); err != nil {
+		// The answer is the same for every email, so a failure is only logged.
+		logger.Get().Error(ctx, "reset email failed", logger.Field{Key: "user_id", Val: account.ID}, logger.Field{Key: "error", Val: err})
+	}
+	return nil
+}
+
+// Rename changes the caller's own name. The email stays as it was registered.
+func (s *Service) Rename(ctx context.Context, userID, displayName string) error {
+	account, err := s.Users.FindByID(ctx, userID)
+	if err != nil {
+		return user.ErrUnauthorized
+	}
+	return s.Users.Rename(ctx, account.ID, strings.TrimSpace(displayName))
+}
+
+// RequestDeletion works for every kind of account. A person answers it.
+func (s *Service) RequestDeletion(ctx context.Context, userID string) error {
+	account, err := s.Users.FindByID(ctx, userID)
+	if err != nil {
+		return user.ErrUnauthorized
+	}
+	return s.Users.RequestDeletion(ctx, account.ID)
 }
 
 // ResetPassword consumes one token and revokes that person's refresh tokens.

@@ -25,14 +25,16 @@ func TestAnotherCenterCannotReadTheLogAndTheAuditKeepsIdsOnly(t *testing.T) {
 	store.PutMemberships("maya", []port.MembershipView{{Role: "client", Status: "active", FitnessCenterID: "center", BranchID: "branch"}})
 	store.PutMemberships("other", []port.MembershipView{{Role: "client", Status: "active", FitnessCenterID: "other-center", BranchID: "other-branch"}})
 	require.NoError(t, store.AssignTrainer(context.Background(), port.Assignment{FitnessCenterID: "center", BranchID: "branch", ClientUserID: "maya", TrainerUserID: "pt"}))
-	svc := &Service{Schedule: store, Users: store}
+	svc := &Service{Schedule: store, Users: store, Now: func() time.Time { return time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC) }}
 	require.NoError(t, svc.ReplaceTemplate(context.Background(), "pt", []WindowInput{{Weekday: int(time.Monday), LocalStart: "07:00", LocalEnd: "08:00"}}, membership.Headers{CenterID: "center"}))
 	start := time.Date(2026, 11, 23, 7, 0, 0, 0, time.UTC)
 	booked, err := svc.Request(context.Background(), "maya", start, start.Add(time.Hour), membership.Headers{CenterID: "center"})
 	require.NoError(t, err)
+	_, err = svc.Decide(context.Background(), "pt", booked.ID, "confirmed", membership.Headers{CenterID: "center"})
+	require.NoError(t, err)
 	_, err = svc.WriteLog(context.Background(), "pt", booked.ID, "felt strong", []port.SessionSet{{
 		ExerciseName: "squat", Reps: 5, Load: "40", Unit: "kg",
-	}}, membership.Headers{CenterID: "center"})
+	}}, time.Time{}, membership.Headers{CenterID: "center"})
 	require.NoError(t, err)
 
 	_, err = svc.ReadLog(context.Background(), "other", booked.ID, membership.Headers{CenterID: "center"})
@@ -43,7 +45,14 @@ func TestAnotherCenterCannotReadTheLogAndTheAuditKeepsIdsOnly(t *testing.T) {
 	audits, err := store.ListAudits(context.Background(), "center")
 	require.NoError(t, err)
 	require.NotEmpty(t, audits)
-	raw, err := json.Marshal(audits)
+	// The ids are random and may hold any digits, so the workout is looked
+	// for in what is left after them.
+	stripped := make([]port.AuditEvent, 0, len(audits))
+	for _, event := range audits {
+		event.EntityID = ""
+		stripped = append(stripped, event)
+	}
+	raw, err := json.Marshal(stripped)
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), "felt strong")
 	assert.NotContains(t, string(raw), "40")
