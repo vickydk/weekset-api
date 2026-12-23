@@ -23,11 +23,11 @@ func TestACommaAndADotAreTheSameLoad(t *testing.T) {
 
 func TestProgressComparesNumbersAndJoinsSpellings(t *testing.T) {
 	got := Progress([]Set{
-		{BookingID: "a", Key: Key("Squat"), Name: "Squat", Reps: 5, Load: 900},
-		{BookingID: "a", Key: Key("row"), Name: "row", Reps: 12, Load: 3000},
-		{BookingID: "b", Key: Key("  squat "), Name: "squat", Reps: 5, Load: 1000},
-		{BookingID: "b", Key: Key("SQUAT"), Name: "squat", Reps: 8, Load: 1000},
-		{BookingID: "c", Key: Key("squat"), Name: "squat", Reps: 5, Load: 800},
+		{SessionID: "a", Key: Key("Squat"), Name: "Squat", Reps: 5, Load: 900},
+		{SessionID: "a", Key: Key("row"), Name: "row", Reps: 12, Load: 3000},
+		{SessionID: "b", Key: Key("  squat "), Name: "squat", Reps: 5, Load: 1000},
+		{SessionID: "b", Key: Key("SQUAT"), Name: "squat", Reps: 8, Load: 1000},
+		{SessionID: "c", Key: Key("squat"), Name: "squat", Reps: 5, Load: 800},
 	})
 	require.Len(t, got, 2)
 	squat := got[0]

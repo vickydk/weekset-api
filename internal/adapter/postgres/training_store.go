@@ -13,12 +13,20 @@ import (
 
 func (s *Store) LoggedSets(ctx context.Context, centerID, clientID string) ([]training.Set, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT b.id::text, b.starts_at, x.exercise_key, x.exercise_name, x.reps, (x.load_kg * 100)::int
+		SELECT b.id::text AS id, false, b.starts_at AS at, x.exercise_key, x.exercise_name, x.reps, (x.load_kg * 100)::int, x.position AS position
 		FROM session_log_sets x
 		JOIN session_logs l ON l.id = x.session_log_id
 		JOIN bookings b ON b.id = l.booking_id
 		WHERE b.fitness_center_id = $1 AND b.client_user_id = $2 AND b.status = 'completed' AND x.load_kg IS NOT NULL
-		ORDER BY b.starts_at, b.id, x.position`, centerID, clientID)
+		UNION ALL
+		SELECT l.id::text, true, (p.plan_date + time '12:00') AT TIME ZONE c.timezone, x.exercise_key, x.exercise_name,
+		       x.reps, (x.load_kg * 100)::int, x.position
+		FROM solo_log_sets x
+		JOIN solo_logs l ON l.id = x.solo_log_id
+		JOIN solo_plans p ON p.id = l.solo_plan_id
+		JOIN fitness_centers c ON c.id = l.fitness_center_id
+		WHERE l.fitness_center_id = $1 AND l.client_user_id = $2 AND x.done AND x.load_kg IS NOT NULL
+		ORDER BY at, id, position`, centerID, clientID)
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +34,8 @@ func (s *Store) LoggedSets(ctx context.Context, centerID, clientID string) ([]tr
 	out := []training.Set{}
 	for rows.Next() {
 		var set training.Set
-		if err := rows.Scan(&set.BookingID, &set.StartsAt, &set.Key, &set.Name, &set.Reps, &set.Load); err != nil {
+		var position int
+		if err := rows.Scan(&set.SessionID, &set.Solo, &set.StartsAt, &set.Key, &set.Name, &set.Reps, &set.Load, &position); err != nil {
 			return nil, err
 		}
 		out = append(out, set)

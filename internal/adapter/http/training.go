@@ -112,8 +112,12 @@ func (h bookingHandler) exercise(c echo.Context) error {
 		}
 		points := make([]map[string]any, 0, len(exercise.Points))
 		for _, point := range exercise.Points {
+			bookingID := point.SessionID
+			if point.Solo {
+				bookingID = ""
+			}
 			points = append(points, map[string]any{
-				"booking_id": point.BookingID, "date": point.StartsAt.In(zone).Format(time.DateOnly),
+				"booking_id": bookingID, "solo": point.Solo, "date": point.StartsAt.In(zone).Format(time.DateOnly),
 				"load": point.Load.String(), "reps": point.Reps,
 			})
 		}

@@ -71,10 +71,11 @@ func TestHomeShowsASoloDayOnlyWhenOneExists(t *testing.T) {
 	assert.Nil(t, empty.Solo)
 
 	today := time.Now().UTC().Format("2006-01-02")
-	require.NoError(t, store.SaveSolo(context.Background(), port.SoloPlan{
+	_, err = store.SaveSolo(context.Background(), port.SoloPlan{
 		ID: "plan", FitnessCenterID: "center", BranchID: "branch", ClientUserID: "maya", TrainerUserID: "pt",
 		PlanDate: today, Items: []port.SoloItem{{Slug: "squat", Sets: 3, Reps: 8, RestSeconds: 60}},
-	}))
+	}, false)
+	require.NoError(t, err)
 	card, err := svc.Home(context.Background(), "maya", membership.Headers{CenterID: "center"})
 	require.NoError(t, err)
 	require.NotNil(t, card.Solo)
@@ -106,10 +107,11 @@ func TestHomeUsesTheClockAndTheDayAtTheCenter(t *testing.T) {
 		}))
 	}
 	for date, slug := range map[string]string{"2026-11-23": "lunge", "2026-11-24": "squat"} {
-		require.NoError(t, store.SaveSolo(ctx, port.SoloPlan{
+		_, err := store.SaveSolo(ctx, port.SoloPlan{
 			ID: date, FitnessCenterID: "center", BranchID: "branch", ClientUserID: "maya", TrainerUserID: "pt",
 			PlanDate: date, Items: []port.SoloItem{{Slug: slug, Sets: 3, Reps: 8}},
-		}))
+		}, false)
+		require.NoError(t, err)
 	}
 	// 06:30 on the 24th in Jakarta is still the 23rd in UTC.
 	svc := &Service{Centers: store, Users: store, Schedule: store, Now: func() time.Time {

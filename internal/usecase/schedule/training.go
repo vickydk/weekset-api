@@ -114,13 +114,18 @@ func (s *Service) Draft(ctx context.Context, userID, bookingID string, headers m
 		draft.Source, draft.Log = draftSaved, saved
 		return draft, nil
 	}
-	if len(earlier) == 0 {
+	last := ""
+	for _, set := range earlier {
+		if !set.Solo {
+			last = set.SessionID
+		}
+	}
+	if last == "" {
 		return draft, nil
 	}
 	draft.Source = draftFrom
-	last := earlier[len(earlier)-1].BookingID
 	for _, set := range earlier {
-		if set.BookingID == last {
+		if set.SessionID == last {
 			draft.Log.Sets = append(draft.Log.Sets, port.SessionSet{ExerciseName: set.Name, Reps: set.Reps, Load: set.Load.String(), Unit: "kg"})
 		}
 	}

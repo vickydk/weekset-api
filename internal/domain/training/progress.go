@@ -2,9 +2,11 @@ package training
 
 import "time"
 
-// Set is one measured set of a finished session.
+// Set is one measured set of a finished session or solo day. SessionID is the
+// booking, or the solo result when Solo is true.
 type Set struct {
-	BookingID string
+	SessionID string
+	Solo      bool
 	StartsAt  time.Time
 	Key       string
 	Name      string
@@ -14,7 +16,8 @@ type Set struct {
 
 // Point is the heaviest set of one exercise in one session.
 type Point struct {
-	BookingID string
+	SessionID string
+	Solo      bool
 	StartsAt  time.Time
 	Load      Load
 	Reps      int
@@ -47,9 +50,9 @@ func Progress(sets []Set) []Exercise {
 		exercise := &out[i]
 		exercise.Name = set.Name
 		exercise.Best = max(exercise.Best, set.Load)
-		point := Point{BookingID: set.BookingID, StartsAt: set.StartsAt, Load: set.Load, Reps: set.Reps}
+		point := Point{SessionID: set.SessionID, Solo: set.Solo, StartsAt: set.StartsAt, Load: set.Load, Reps: set.Reps}
 		last := len(exercise.Points) - 1
-		if last < 0 || exercise.Points[last].BookingID != set.BookingID {
+		if last < 0 || exercise.Points[last].SessionID != set.SessionID {
 			exercise.Points = append(exercise.Points, point)
 			continue
 		}

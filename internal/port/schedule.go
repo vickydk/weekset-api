@@ -79,7 +79,19 @@ type ScheduleStore interface {
 	// is the updated_at the caller edited, and zero for a first log.
 	SaveLog(ctx context.Context, log SessionLog, seen time.Time) error
 	FindLog(ctx context.Context, centerID, bookingID string) (SessionLog, error)
-	SaveSolo(ctx context.Context, plan SoloPlan) error
+	// SaveSolo replaces the whole plan of one date and returns its id. When the
+	// client already has a result it needs replaceLogged, or it returns
+	// schedule.ErrSoloLogged. The result itself never changes.
+	SaveSolo(ctx context.Context, plan SoloPlan, replaceLogged bool) (string, error)
+	FindSoloByID(ctx context.Context, centerID, planID string) (SoloPlan, error)
+	// ListSolos is every plan from one date to another, both included.
+	ListSolos(ctx context.Context, centerID, clientID, from, to string) ([]SoloPlan, error)
+	// DeleteSolo returns schedule.ErrSoloLogged when the client has a result.
+	DeleteSolo(ctx context.Context, centerID, planID string) error
+	// SaveSoloLog replaces the client's result. It sends notice the first time
+	// the day is finished. A finished day stays finished.
+	SaveSoloLog(ctx context.Context, log SoloLog, notice Notification) error
+	FindSoloLog(ctx context.Context, centerID, planID string) (SoloLog, error)
 	FindSolo(ctx context.Context, centerID, clientID, planDate string) (SoloPlan, error)
 	AssignedClients(ctx context.Context, centerID, trainerID string) ([]AssignedClient, error)
 	ListAudits(ctx context.Context, centerID string) ([]AuditEvent, error)
@@ -149,9 +161,11 @@ type SessionLog struct {
 	Sets            []SessionSet
 }
 
-// SoloItem is one movement on a day the client does alone.
+// SoloItem is one movement on a day the client does alone. It has a library
+// slug or a typed name.
 type SoloItem struct {
 	Slug        string
+	CustomName  string
 	Sets        int
 	Reps        int
 	RestSeconds int
@@ -166,6 +180,28 @@ type SoloPlan struct {
 	TrainerUserID   string
 	PlanDate        string
 	Items           []SoloItem
+	// Logged is true when the client has a result for the day.
+	Logged bool
+}
+
+// SoloSet is one planned set and whether it was done. Load is empty when the
+// client did not enter one.
+type SoloSet struct {
+	ExerciseName string
+	Reps         int
+	Load         string
+	Done         bool
+}
+
+// SoloLog is what the client did on a solo day.
+type SoloLog struct {
+	ID              string
+	PlanID          string
+	FitnessCenterID string
+	Note            string
+	Finished        bool
+	UpdatedAt       time.Time
+	Sets            []SoloSet
 }
 
 // AssignedClient is a person this trainer trains.

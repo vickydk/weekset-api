@@ -458,32 +458,6 @@ func (s *Store) FindLog(_ context.Context, centerID, bookingID string) (port.Ses
 	return port.SessionLog{}, user.ErrNotFound
 }
 
-func (s *Store) SaveSolo(_ context.Context, plan port.SoloPlan) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	next := make([]port.SoloPlan, 0, len(s.solos))
-	for _, existing := range s.solos {
-		if existing.FitnessCenterID == plan.FitnessCenterID && existing.ClientUserID == plan.ClientUserID && existing.PlanDate == plan.PlanDate {
-			continue
-		}
-		next = append(next, existing)
-	}
-	next = append(next, plan)
-	s.solos = next
-	return nil
-}
-
-func (s *Store) FindSolo(_ context.Context, centerID, clientID, planDate string) (port.SoloPlan, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, plan := range s.solos {
-		if plan.FitnessCenterID == centerID && plan.ClientUserID == clientID && plan.PlanDate == planDate {
-			return plan, nil
-		}
-	}
-	return port.SoloPlan{}, user.ErrNotFound
-}
-
 func (s *Store) AssignedClients(_ context.Context, centerID, trainerID string) ([]port.AssignedClient, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -498,6 +472,7 @@ func (s *Store) AssignedClients(_ context.Context, centerID, trainerID string) (
 		}
 		out = append(out, port.AssignedClient{UserID: assignment.ClientUserID, DisplayName: name})
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].DisplayName < out[j].DisplayName })
 	return out, nil
 }
 

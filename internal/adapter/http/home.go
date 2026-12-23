@@ -42,7 +42,7 @@ func (h homeHandler) home(c echo.Context) error {
 		body["requests"] = requestJSON(card.Requests)
 	}
 	if card.Solo != nil {
-		body["solo"] = map[string]any{"count": card.Solo.Count, "first": card.Solo.First}
+		body["solo"] = map[string]any{"count": card.Solo.Count, "first": card.Solo.First, "plan_id": card.Solo.PlanID, "logged": card.Solo.Logged}
 	}
 	return c.JSON(http.StatusOK, body)
 }

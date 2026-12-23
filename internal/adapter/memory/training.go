@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/training"
@@ -25,8 +26,24 @@ func (s *Store) LoggedSets(_ context.Context, centerID, clientID string) ([]trai
 				continue
 			}
 			out = append(out, training.Set{
-				BookingID: log.BookingID, StartsAt: s.bookings[at].StartsAt,
+				SessionID: log.BookingID, StartsAt: s.bookings[at].StartsAt,
 				Key: training.Key(set.ExerciseName), Name: set.ExerciseName, Reps: set.Reps, Load: load,
+			})
+		}
+	}
+	for _, plan := range s.solos {
+		log, ok := s.soloLogs[plan.ID]
+		if !ok || plan.FitnessCenterID != centerID || plan.ClientUserID != clientID {
+			continue
+		}
+		noon, _ := time.ParseInLocation("2006-01-02 15:04", plan.PlanDate+" 12:00", schedule.Zone(s.zones[centerID]))
+		for _, set := range log.Sets {
+			load, err := training.ParseLoad(set.Load)
+			if err != nil || !set.Done {
+				continue
+			}
+			out = append(out, training.Set{
+				SessionID: log.ID, Solo: true, StartsAt: noon, Key: training.Key(set.ExerciseName), Name: set.ExerciseName, Reps: set.Reps, Load: load,
 			})
 		}
 	}

@@ -58,8 +58,10 @@ type Attention struct {
 
 // SoloDay is the client's plan when one exists. A missing plan stays nil.
 type SoloDay struct {
-	Count int
-	First string
+	Count  int
+	First  string
+	PlanID string
+	Logged bool
 }
 
 // Session is a timetable row. Time is the clock at the center. It has no note,
@@ -281,7 +283,7 @@ func (s *Service) withToday(ctx context.Context, scope membership.Scope, card Ca
 		today := schedule.LocalDay(now, loc)
 		plan, err := s.Schedule.FindSolo(ctx, scope.FitnessCenterID, scope.UserID, today)
 		if err == nil && len(plan.Items) > 0 {
-			card.Solo = &SoloDay{Count: len(plan.Items), First: plan.Items[0].Slug}
+			card.Solo = &SoloDay{Count: len(plan.Items), First: plan.Items[0].Slug + plan.Items[0].CustomName, PlanID: plan.ID, Logged: plan.Logged}
 		}
 	}
 	return card, nil

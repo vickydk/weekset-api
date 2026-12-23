@@ -145,7 +145,7 @@ func isConflict(err error) bool {
 	for _, known := range []error{
 		schedule.ErrHourBooked, schedule.ErrNotWaiting, schedule.ErrNotConfirmed, schedule.ErrCannotCancel,
 		schedule.ErrCannotMove, schedule.ErrMoveLate, schedule.ErrStarted, schedule.ErrLogExists, schedule.ErrLogChanged, schedule.ErrNotStarted, schedule.ErrCannotWaive,
-		balance.ErrStarted, balance.ErrNotStarted,
+		schedule.ErrSoloLogged, schedule.ErrSoloClosed, balance.ErrStarted, balance.ErrNotStarted,
 	} {
 		if errors.Is(err, known) {
 			return true
