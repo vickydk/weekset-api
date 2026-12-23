@@ -27,17 +27,24 @@ func main() {
 		port = "8080"
 	}
 
-	router := httpadapter.NewRouter()
+	var ping httpadapter.Ping
+	var store *postgres.Store
 	if databaseURL := os.Getenv("DATABASE_URL"); databaseURL != "" {
-		store, err := postgres.NewStore(context.Background(), databaseURL)
+		var err error
+		store, err = postgres.NewStore(context.Background(), databaseURL)
 		if err != nil {
 			logger.Get().Error(context.Background(), "database", logger.Field{Key: "error", Val: err})
 			os.Exit(1)
 		}
 		defer store.Close()
-		secret := os.Getenv("JWT_SECRET")
-		if secret == "" {
-			secret = "development-only-secret"
+		ping = store.Ping
+	}
+	router := httpadapter.NewRouter(ping)
+	if store != nil {
+		secret, err := token.Secret(os.Getenv("APP_ENV"), os.Getenv("JWT_SECRET"))
+		if err != nil {
+			logger.Get().Error(context.Background(), "configuration", logger.Field{Key: "error", Val: err})
+			os.Exit(1)
 		}
 		authSvc := &authuc.Service{
 			Users:  store,

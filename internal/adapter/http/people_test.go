@@ -11,7 +11,7 @@ import (
 )
 
 func TestAcceptRejectsAnUnknownCode(t *testing.T) {
-	e := NewRouter()
+	e := NewRouter(nil)
 	store := memory.NewStore()
 	MountPeople(e, &peopleuc.Service{Centers: store, Users: store}, testAuth())
 

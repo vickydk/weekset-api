@@ -12,8 +12,9 @@ import (
 	"github.com/vickydk/weekset-api/internal/platform/logger"
 )
 
-// NewRouter is the HTTP surface for this scaffold: liveness and readiness.
-func NewRouter() *echo.Echo {
+// NewRouter is the probes and the access log. The features mount on it. ping
+// checks the database for /ready, and is nil when there is none.
+func NewRouter(ping Ping) *echo.Echo {
 	e := echo.New()
 	e.HideBanner = true
 	e.HidePort = true
@@ -23,7 +24,7 @@ func NewRouter() *echo.Echo {
 	e.Use(accessLog())
 
 	e.GET("/health", Health)
-	e.GET("/ready", Ready)
+	e.GET("/ready", Ready(ping))
 	return e
 }
 
