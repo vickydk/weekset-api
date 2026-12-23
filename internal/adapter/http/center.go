@@ -48,7 +48,7 @@ type openCenterBody struct {
 
 func (b openCenterBody) Validate() error {
 	return validation.ValidateStruct(&b,
-		validation.Field(&b.Email, validation.Required, is.Email),
+		validation.Field(&b.Email, validation.Required, is.EmailFormat),
 		validation.Field(&b.Password, validation.Required, validation.Length(8, 128)),
 		validation.Field(&b.DisplayName, validation.Required, validation.Length(1, 80)),
 		validation.Field(&b.CenterName, validation.Required, validation.Length(1, 80)),
@@ -138,7 +138,7 @@ type inviteBody struct {
 
 func (b inviteBody) Validate() error {
 	if err := validation.ValidateStruct(&b,
-		validation.Field(&b.Email, validation.Required, is.Email),
+		validation.Field(&b.Email, validation.Required, is.EmailFormat),
 		validation.Field(&b.Role, validation.Required, validation.In("manager", "trainer", "client")),
 	); err != nil {
 		return err

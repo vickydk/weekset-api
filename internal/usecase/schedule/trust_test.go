@@ -43,7 +43,14 @@ func TestAnotherCenterCannotReadTheLogAndTheAuditKeepsIdsOnly(t *testing.T) {
 	audits, err := store.ListAudits(context.Background(), "center")
 	require.NoError(t, err)
 	require.NotEmpty(t, audits)
-	raw, err := json.Marshal(audits)
+	// The ids are random and may hold any digits, so the workout is looked
+	// for in what is left after them.
+	stripped := make([]port.AuditEvent, 0, len(audits))
+	for _, event := range audits {
+		event.EntityID = ""
+		stripped = append(stripped, event)
+	}
+	raw, err := json.Marshal(stripped)
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), "felt strong")
 	assert.NotContains(t, string(raw), "40")

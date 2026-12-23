@@ -30,7 +30,7 @@ type registerBody struct {
 
 func (b registerBody) Validate() error {
 	return validation.ValidateStruct(&b,
-		validation.Field(&b.Email, validation.Required, is.Email),
+		validation.Field(&b.Email, validation.Required, is.EmailFormat),
 		validation.Field(&b.Password, validation.Required, validation.Length(8, 128)),
 		validation.Field(&b.DisplayName, validation.Required, validation.Length(1, 80)),
 		validation.Field(&b.AccountType, validation.Required, validation.In("client", "trainer", "manager")),
@@ -44,7 +44,7 @@ type loginBody struct {
 
 func (b loginBody) Validate() error {
 	return validation.ValidateStruct(&b,
-		validation.Field(&b.Email, validation.Required, is.Email),
+		validation.Field(&b.Email, validation.Required, is.EmailFormat),
 		validation.Field(&b.Password, validation.Required),
 	)
 }
@@ -89,7 +89,7 @@ type emailBody struct {
 
 func (b emailBody) Validate() error {
 	return validation.ValidateStruct(&b,
-		validation.Field(&b.Email, validation.Required, is.Email),
+		validation.Field(&b.Email, validation.Required, is.EmailFormat),
 	)
 }
 
