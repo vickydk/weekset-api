@@ -252,6 +252,10 @@ func (s *Store) setStatus(i int, to schedule.Status) {
 		s.held = kept
 	}
 	s.bookings[i].Status = string(to)
+	if to == schedule.StatusDeclined {
+		counts := false
+		s.bookings[i].Counts = &counts
+	}
 }
 
 // named fills the display names and has_log, which Postgres joins.
@@ -388,9 +392,7 @@ func (s *Store) ReadNotification(_ context.Context, centerID, userID, noticeID s
 func (s *Store) SaveLog(_ context.Context, log port.SessionLog, seen time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	at := slices.IndexFunc(s.bookings, func(booking port.Booking) bool {
-		return booking.ID == log.BookingID && booking.FitnessCenterID == log.FitnessCenterID
-	})
+	at := s.bookingAt(log.FitnessCenterID, log.BookingID)
 	if at < 0 {
 		return user.ErrNotFound
 	}
@@ -417,6 +419,9 @@ func (s *Store) SaveLog(_ context.Context, log port.SessionLog, seen time.Time) 
 		s.logs = append(s.logs, log)
 	}
 	s.setStatus(at, schedule.StatusCompleted)
+	if old < 0 {
+		s.finish(at, booking.TrainerUserID, schedule.Outcome{Status: schedule.StatusCompleted, Counts: true})
+	}
 	s.audits = append(s.audits, auditEvent{
 		ID: log.ID, CenterID: log.FitnessCenterID, ActorID: booking.TrainerUserID,
 		Action: "session_log", Entity: "session_log", EntityID: log.ID,

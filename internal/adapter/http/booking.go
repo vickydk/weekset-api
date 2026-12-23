@@ -41,6 +41,7 @@ func MountBookings(e *echo.Echo, svc *scheduleuc.Service, authSvc *authuc.Servic
 	e.POST("/v1/notifications/:id/read", h.openNotice, h.auth.requireUser)
 	authed.PUT("/:id/log", h.writeLog)
 	authed.GET("/:id/log", h.readLog)
+	h.mountOutcomes(e)
 }
 
 type bookingBody struct {
@@ -222,7 +223,7 @@ func (h bookingHandler) inbox(c echo.Context) error {
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, map[string]any{
-			"id": row.ID, "kind": row.Kind, "booking_id": row.BookingID,
+			"id": row.ID, "kind": row.Kind, "booking_id": row.BookingID, "client_user_id": row.ClientUserID,
 			"read": row.Read, "created_at": row.CreatedAt.UTC().Format(time.RFC3339),
 		})
 	}
@@ -235,7 +236,7 @@ func (h bookingHandler) openNotice(c echo.Context) error {
 		return writeScheduleError(c, err)
 	}
 	return c.JSON(http.StatusOK, map[string]string{
-		"id": notice.ID, "kind": notice.Kind, "booking_id": notice.BookingID,
+		"id": notice.ID, "kind": notice.Kind, "booking_id": notice.BookingID, "client_user_id": notice.ClientUserID,
 	})
 }
 
@@ -321,5 +322,6 @@ func bookingJSON(booking port.Booking) map[string]any {
 		"client_user_id":  booking.ClientUserID,
 		"series_id":       booking.SeriesID,
 		"has_log":         booking.HasLog,
+		"counts_session":  booking.Counts,
 	}
 }

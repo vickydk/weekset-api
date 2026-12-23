@@ -122,10 +122,9 @@ func (s *Service) Skip(ctx context.Context, userID, seriesID, occurrence string,
 	if err != nil {
 		return err
 	}
-	if err := s.Schedule.ChangeStatus(ctx, scope.FitnessCenterID, target.ID, schedule.Open, schedule.StatusCancelled); err != nil {
-		return refuse(err, schedule.ErrCannotCancel)
+	if _, err := s.cancel(ctx, scope, target); err != nil {
+		return err
 	}
-	s.tellOther(ctx, scope, target, string(schedule.StatusCancelled))
 	return s.Schedule.SaveSeriesSkip(ctx, scope.FitnessCenterID, target.BranchID, seriesID, occurrence)
 }
 

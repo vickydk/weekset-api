@@ -57,7 +57,7 @@ func main() {
 		}, peopleSvc, authSvc)
 		httpadapter.MountPeople(router, peopleSvc, authSvc)
 		httpadapter.MountHome(router, &homeuc.Service{Centers: store, Users: store, Schedule: store}, authSvc)
-		scheduleSvc := &scheduleuc.Service{Schedule: store, Users: store}
+		scheduleSvc := &scheduleuc.Service{Schedule: store, Users: store, Balance: store}
 		httpadapter.MountAvailability(router, scheduleSvc, authSvc)
 		httpadapter.MountBookings(router, scheduleSvc, authSvc)
 		httpadapter.MountExercises(router, authSvc)

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/vickydk/weekset-api/internal/domain/balance"
 	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/user"
 	"github.com/vickydk/weekset-api/internal/port"
@@ -172,4 +173,79 @@ func TestTwoSavesAtTheSameMomentKeepOneLog(t *testing.T) {
 	for _, err := range refused {
 		assert.ErrorIs(t, err, schedule.ErrLogChanged)
 	}
+}
+
+func TestEndingASessionUsesOneInTheSameTransaction(t *testing.T) {
+	store := weekStore(t)
+	ctx := context.Background()
+	start := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
+	missed := "00000000-0000-4000-8000-000000000001"
+	trained := "00000000-0000-4000-8000-000000000002"
+	early := "00000000-0000-4000-8000-000000000003"
+	for i, id := range []string{missed, trained, early} {
+		require.NoError(t, store.InsertBooking(ctx, hour(id, start.AddDate(0, 0, i), "confirmed")))
+	}
+	entry := func(n int, reason string, delta int, note string) port.LedgerEntry {
+		return port.LedgerEntry{
+			ID: fmt.Sprintf("00000000-0000-4000-8000-0000000002%02d", n), FitnessCenterID: testCenter, ClientUserID: testClient,
+			TrainerUserID: testTrainer, ActorUserID: testTrainer, Delta: delta, Reason: reason, Note: note,
+		}
+	}
+	noShow := schedule.Outcome{Status: schedule.StatusNoShow, Counts: true}
+
+	require.NoError(t, store.SaveOutcome(ctx, testCenter, early, testTrainer, schedule.StatusConfirmed, noShow))
+	assert.ErrorIs(t, store.AddEntry(ctx, entry(1, "added", 5, "")), balance.ErrNotStarted)
+	require.NoError(t, store.AddEntry(ctx, entry(2, "opening", 6, "")))
+	assert.ErrorIs(t, store.AddEntry(ctx, entry(3, "opening", 6, "")), balance.ErrStarted)
+
+	results := make(chan error, 6)
+	for n := 0; n < 6; n++ {
+		go func() {
+			results <- store.SaveOutcome(ctx, testCenter, missed, testTrainer, schedule.StatusConfirmed, noShow)
+		}()
+	}
+	saved := 0
+	for n := 0; n < 6; n++ {
+		if err := <-results; err == nil {
+			saved++
+		} else {
+			assert.ErrorIs(t, err, schedule.ErrStatusChanged)
+		}
+	}
+	assert.Equal(t, 1, saved)
+
+	log := port.SessionLog{ID: "00000000-0000-4000-8000-000000000301", BookingID: trained, FitnessCenterID: testCenter}
+	require.NoError(t, store.SaveLog(ctx, log, time.Time{}))
+	first, err := store.FindLog(ctx, testCenter, trained)
+	require.NoError(t, err)
+	require.NoError(t, store.SaveLog(ctx, log, first.UpdatedAt))
+	require.NoError(t, store.Waive(ctx, testCenter, missed, testTrainer))
+	assert.ErrorIs(t, store.Waive(ctx, testCenter, missed, testTrainer), schedule.ErrStatusChanged)
+	require.NoError(t, store.Waive(ctx, testCenter, early, testTrainer))
+	require.NoError(t, store.SetValidUntil(ctx, testCenter, testClient, "2027-03-31"))
+
+	found, err := store.FindBalance(ctx, testCenter, testClient, 100)
+	require.NoError(t, err)
+	assert.Equal(t, "2027-03-31", found.ValidUntil)
+	assert.Equal(t, 5, found.Left)
+	reasons := []string{}
+	for _, row := range found.Entries {
+		reasons = append(reasons, row.Reason)
+	}
+	assert.Equal(t, []string{"waived", "completed", "no_show", "opening"}, reasons)
+	assert.True(t, found.Entries[1].SessionAt.Equal(start.AddDate(0, 0, 1)))
+	one, err := store.FindBalance(ctx, testCenter, testClient, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 5, one.Left, "a short page still shows the whole sum")
+
+	booking, err := store.FindBooking(ctx, testCenter, missed)
+	require.NoError(t, err)
+	require.NotNil(t, booking.Counts)
+	assert.False(t, *booking.Counts)
+
+	require.NoError(t, store.SavePolicy(ctx, testCenter, testTrainer, schedule.Policy{CutoffHours: 6, NoShowCounts: true}))
+	require.NoError(t, store.SavePolicy(ctx, testCenter, testTrainer, schedule.Policy{CutoffHours: 24, LateCancelCounts: true}))
+	policy, err := store.FindPolicy(ctx, testCenter, testTrainer)
+	require.NoError(t, err)
+	assert.Equal(t, schedule.Policy{CutoffHours: 24, LateCancelCounts: true}, policy)
 }

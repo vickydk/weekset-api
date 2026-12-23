@@ -51,6 +51,16 @@ type ScheduleStore interface {
 	// ChangeStatus moves one booking when it is still in one of the from
 	// statuses. Otherwise it returns schedule.ErrStatusChanged.
 	ChangeStatus(ctx context.Context, centerID, bookingID string, from []schedule.Status, to schedule.Status) error
+	// SaveOutcome ends a session that is still in from. When the outcome
+	// counts and the client's balance was started, it uses one session in the
+	// same transaction. Otherwise it returns schedule.ErrStatusChanged.
+	SaveOutcome(ctx context.Context, centerID, bookingID, actorID string, from schedule.Status, outcome schedule.Outcome) error
+	// Waive makes a missed session that counts stop counting, and gives the
+	// session back when one was used.
+	Waive(ctx context.Context, centerID, bookingID, actorID string) error
+	// FindPolicy returns user.ErrNotFound until the trainer saves one.
+	FindPolicy(ctx context.Context, centerID, trainerID string) (schedule.Policy, error)
+	SavePolicy(ctx context.Context, centerID, trainerID string, policy schedule.Policy) error
 	// ChangeSeriesStatus moves every date of a series that is in from, in one
 	// transaction, and returns how many moved.
 	ChangeSeriesStatus(ctx context.Context, centerID, seriesID string, from, to schedule.Status) (int, error)
@@ -85,6 +95,8 @@ type Booking struct {
 	EndsAt          time.Time
 	Status          string
 	HasLog          bool
+	// Counts is nil while the session is open.
+	Counts *bool
 }
 
 // Series is a fixed weekly pattern.
@@ -107,6 +119,7 @@ type Notification struct {
 	UserID          string
 	Kind            string
 	BookingID       string
+	ClientUserID    string
 	Read            bool
 	CreatedAt       time.Time
 }

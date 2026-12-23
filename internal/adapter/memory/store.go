@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/user"
 	"github.com/vickydk/weekset-api/internal/port"
 )
@@ -34,6 +35,9 @@ type Store struct {
 	logs        []port.SessionLog
 	solos       []port.SoloPlan
 	audits      []auditEvent
+	policies    map[string]schedule.Policy
+	ledger      []port.LedgerEntry
+	validUntil  map[string]string
 	lastMail    string
 }
 
@@ -46,6 +50,8 @@ func NewStore() *Store {
 		memberIDs:   map[string]string{},
 		assignments: map[string]port.Assignment{},
 		zones:       map[string]string{},
+		policies:    map[string]schedule.Policy{},
+		validUntil:  map[string]string{},
 	}
 }
 

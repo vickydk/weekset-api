@@ -11,40 +11,32 @@ import (
 	"github.com/vickydk/weekset-api/internal/port"
 )
 
-// Decide confirms, declines, or cancels one booking.
-// Decline and cancel release the hour. Confirm keeps it.
+// Decide confirms, declines, or cancels one booking. Decline and cancel release
+// the hour. Confirm keeps it. The trainer's policy and the server's clock decide
+// whether a cancel is late.
 func (s *Service) Decide(ctx context.Context, userID, bookingID, status string, headers membership.Headers) (port.Booking, error) {
-	scope, err := s.scope(ctx, userID, headers)
+	scope, booking, err := s.party(ctx, userID, bookingID, headers)
 	if err != nil {
 		return port.Booking{}, err
 	}
-	booking, err := s.Schedule.FindBooking(ctx, scope.FitnessCenterID, bookingID)
-	if err != nil {
-		return port.Booking{}, err
-	}
-	trains := scope.Role == membership.RoleTrainer && booking.TrainerUserID == scope.UserID
-	owns := scope.Role == membership.RoleClient && booking.ClientUserID == scope.UserID
 	next := schedule.Status(status)
-	var from []schedule.Status
-	var refused error
 	switch next {
 	case schedule.StatusConfirmed, schedule.StatusDeclined:
-		owns = false
-		from, refused = []schedule.Status{schedule.StatusRequested}, schedule.ErrNotWaiting
+		if scope.Role != membership.RoleTrainer {
+			return port.Booking{}, user.ErrNotFound
+		}
+		err := s.Schedule.ChangeStatus(ctx, scope.FitnessCenterID, bookingID, []schedule.Status{schedule.StatusRequested}, next)
+		if err != nil {
+			return port.Booking{}, refuse(err, schedule.ErrNotWaiting)
+		}
+		booking.Status = status
+		s.tellOther(ctx, scope, booking, status)
+		return booking, nil
 	case schedule.StatusCancelled:
-		from, refused = schedule.Open, schedule.ErrCannotCancel
+		return s.cancel(ctx, scope, booking)
 	default:
 		return port.Booking{}, &membership.AccessError{Code: membership.CodeValidation, Message: "check the hours"}
 	}
-	if !trains && !owns {
-		return port.Booking{}, user.ErrNotFound
-	}
-	if err := s.Schedule.ChangeStatus(ctx, scope.FitnessCenterID, bookingID, from, next); err != nil {
-		return port.Booking{}, refuse(err, refused)
-	}
-	booking.Status = status
-	s.tellOther(ctx, scope, booking, status)
-	return booking, nil
 }
 
 // DecideSeries confirms or declines every waiting date of a fixed week.

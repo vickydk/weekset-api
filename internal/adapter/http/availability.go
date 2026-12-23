@@ -8,6 +8,7 @@ import (
 	"github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/labstack/echo/v4"
 
+	"github.com/vickydk/weekset-api/internal/domain/balance"
 	"github.com/vickydk/weekset-api/internal/domain/membership"
 	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/user"
@@ -143,7 +144,8 @@ func (h availabilityHandler) hours(c echo.Context) error {
 func isConflict(err error) bool {
 	for _, known := range []error{
 		schedule.ErrHourBooked, schedule.ErrNotWaiting, schedule.ErrNotConfirmed, schedule.ErrCannotCancel,
-		schedule.ErrCannotMove, schedule.ErrLogExists, schedule.ErrLogChanged,
+		schedule.ErrCannotMove, schedule.ErrLogExists, schedule.ErrLogChanged, schedule.ErrNotStarted, schedule.ErrCannotWaive,
+		balance.ErrStarted, balance.ErrNotStarted,
 	} {
 		if errors.Is(err, known) {
 			return true

@@ -21,6 +21,8 @@ var ErrRange = fmt.Errorf("range")
 type Service struct {
 	Schedule port.ScheduleStore
 	Users    port.UserRepository
+	Balance  port.BalanceStore
+	Now      func() time.Time
 }
 
 // WindowInput is one template row.
@@ -239,6 +241,13 @@ func (s *Service) scope(ctx context.Context, userID string, headers membership.H
 		actor.Memberships = append(actor.Memberships, item)
 	}
 	return membership.Resolve(actor, headers, membership.BodyClaim{})
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now().UTC()
 }
 
 func newID() string {
