@@ -20,19 +20,9 @@ const (
 // client passes no id. A trainer names one assigned client. A manager and the
 // center account get not found.
 func (s *Service) ClientBalance(ctx context.Context, userID, clientID string, headers membership.Headers) (port.Balance, error) {
-	scope, err := s.scope(ctx, userID, headers)
+	scope, clientID, err := s.person(ctx, userID, clientID, headers)
 	if err != nil {
 		return port.Balance{}, err
-	}
-	switch {
-	case scope.Role == membership.RoleClient && clientID == "":
-		clientID = scope.UserID
-	case scope.Role == membership.RoleTrainer:
-		if err := s.assigned(ctx, scope, clientID); err != nil {
-			return port.Balance{}, err
-		}
-	default:
-		return port.Balance{}, user.ErrNotFound
 	}
 	return s.Balance.FindBalance(ctx, scope.FitnessCenterID, clientID, balanceRows)
 }

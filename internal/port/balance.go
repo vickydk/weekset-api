@@ -40,5 +40,8 @@ type BalanceStore interface {
 	// opening is balance.ErrStarted, and any other first row is balance.ErrNotStarted.
 	AddEntry(ctx context.Context, entry LedgerEntry) error
 	FindEntry(ctx context.Context, centerID, entryID string) (LedgerEntry, error)
+	// NoticeValidUntil tells each client and trainer once when the valid-until
+	// date is a week away, counted in the center's days.
+	NoticeValidUntil(ctx context.Context, now time.Time) error
 	SetValidUntil(ctx context.Context, centerID, clientID, date string) error
 }

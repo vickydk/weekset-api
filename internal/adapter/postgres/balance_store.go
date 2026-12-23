@@ -48,6 +48,17 @@ func finish(ctx context.Context, tx pgx.Tx, bookingID, actorID string, outcome s
 	if err != nil || !outcome.Counts {
 		return err
 	}
+	var centerID, clientID, trainerID string
+	err = tx.QueryRow(ctx, `
+		SELECT fitness_center_id::text, client_user_id::text, trainer_user_id::text FROM bookings WHERE id = $1`,
+		bookingID).Scan(&centerID, &clientID, &trainerID)
+	if err != nil {
+		return err
+	}
+	before, err := lockBalance(ctx, tx, centerID, clientID)
+	if err != nil {
+		return err
+	}
 	_, err = tx.Exec(ctx, `
 		INSERT INTO session_ledger (id, fitness_center_id, client_user_id, trainer_user_id, actor_user_id, booking_id, delta, reason)
 		SELECT gen_random_uuid(), b.fitness_center_id, b.client_user_id, b.trainer_user_id, $2, b.id, -1, $3
@@ -56,6 +67,73 @@ func finish(ctx context.Context, tx pgx.Tx, bookingID, actorID string, outcome s
 			SELECT 1 FROM session_ledger l
 			WHERE l.fitness_center_id = b.fitness_center_id AND l.client_user_id = b.client_user_id)`,
 		bookingID, actorID, string(outcome.Status))
+	if err != nil {
+		return err
+	}
+	return noticeLow(ctx, tx, centerID, clientID, trainerID, before)
+}
+
+// lockBalance makes the changes of one client's balance run one by one, and
+// returns the sessions left before this change.
+func lockBalance(ctx context.Context, tx pgx.Tx, centerID, clientID string) (int, error) {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO client_balances (fitness_center_id, client_user_id) VALUES ($1, $2)
+		ON CONFLICT (fitness_center_id, client_user_id) DO UPDATE SET updated_at = now()`, centerID, clientID)
+	if err != nil {
+		return 0, err
+	}
+	return left(ctx, tx, centerID, clientID)
+}
+
+func left(ctx context.Context, tx pgx.Tx, centerID, clientID string) (int, error) {
+	var sum int
+	err := tx.QueryRow(ctx, `
+		SELECT COALESCE(sum(delta), 0)::int FROM session_ledger
+		WHERE fitness_center_id = $1 AND client_user_id = $2`, centerID, clientID).Scan(&sum)
+	return sum, err
+}
+
+// noticeLow tells the client and the trainer once for each top-up. The caller
+// holds the balance.
+func noticeLow(ctx context.Context, tx pgx.Tx, centerID, clientID, trainerID string, before int) error {
+	after, err := left(ctx, tx, centerID, clientID)
+	if err != nil || !balance.TurnsLow(before, after) {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `
+		UPDATE client_balances b SET low_noticed_seq = top.seq
+		FROM (SELECT max(seq) AS seq FROM session_ledger
+		      WHERE fitness_center_id = $1 AND client_user_id = $2 AND reason IN ('opening', 'added')) top
+		WHERE b.fitness_center_id = $1 AND b.client_user_id = $2 AND b.low_noticed_seq IS DISTINCT FROM top.seq`, centerID, clientID)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+		INSERT INTO notifications (id, fitness_center_id, user_id, kind, client_user_id)
+		SELECT gen_random_uuid(), $1, person, $4, $2
+		FROM unnest(ARRAY[$2::uuid, $3::uuid]) person`, centerID, clientID, trainerID, balance.NoticeLow+":")
+	return err
+}
+
+func (s *Store) NoticeValidUntil(ctx context.Context, now time.Time) error {
+	_, err := s.pool.Exec(ctx, `
+		WITH due AS (
+			UPDATE client_balances b SET until_noticed = b.valid_until
+			FROM fitness_centers c
+			WHERE c.id = b.fitness_center_id
+			  AND b.until_noticed IS DISTINCT FROM b.valid_until
+			  AND b.valid_until - ($1::timestamptz AT TIME ZONE c.timezone)::date BETWEEN 0 AND $2::int
+			  AND EXISTS (SELECT 1 FROM session_ledger l
+			              WHERE l.fitness_center_id = b.fitness_center_id AND l.client_user_id = b.client_user_id)
+			RETURNING b.fitness_center_id, b.client_user_id
+		)
+		INSERT INTO notifications (id, fitness_center_id, user_id, kind, client_user_id)
+		SELECT gen_random_uuid(), due.fitness_center_id, due.client_user_id, $3::text, due.client_user_id FROM due
+		UNION ALL
+		SELECT gen_random_uuid(), due.fitness_center_id, a.trainer_user_id, $3::text, due.client_user_id
+		FROM due JOIN trainer_assignments a
+		  ON a.fitness_center_id = due.fitness_center_id AND a.client_user_id = due.client_user_id`,
+		now, balance.UntilDays, balance.NoticeUntil+":")
 	return err
 }
 
@@ -163,7 +241,16 @@ func (s *Store) FindBalance(ctx context.Context, centerID, clientID string, limi
 }
 
 func (s *Store) AddEntry(ctx context.Context, entry port.LedgerEntry) error {
-	tag, err := s.pool.Exec(ctx, `
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	before, err := lockBalance(ctx, tx, entry.FitnessCenterID, entry.ClientUserID)
+	if err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `
 		INSERT INTO session_ledger (id, fitness_center_id, client_user_id, trainer_user_id, actor_user_id, delta, reason, note)
 		SELECT $1, $2, $3, $4, $5, $6, $7, $8
 		WHERE $7 = 'opening' OR EXISTS (
@@ -180,7 +267,10 @@ func (s *Store) AddEntry(ctx context.Context, entry port.LedgerEntry) error {
 	if tag.RowsAffected() == 0 {
 		return balance.ErrNotStarted
 	}
-	return nil
+	if err := noticeLow(ctx, tx, entry.FitnessCenterID, entry.ClientUserID, entry.TrainerUserID, before); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Store) FindEntry(ctx context.Context, centerID, entryID string) (port.LedgerEntry, error) {

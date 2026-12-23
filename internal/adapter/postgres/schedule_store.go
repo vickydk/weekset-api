@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/vickydk/weekset-api/internal/domain/schedule"
+	"github.com/vickydk/weekset-api/internal/domain/training"
 	"github.com/vickydk/weekset-api/internal/domain/user"
 	"github.com/vickydk/weekset-api/internal/port"
 )
@@ -449,9 +450,9 @@ func (s *Store) SaveLog(ctx context.Context, log port.SessionLog, seen time.Time
 	}
 	for i, set := range log.Sets {
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO session_log_sets (id, session_log_id, fitness_center_id, branch_id, position, exercise_name, reps, load, unit)
-			VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, 'kg')`,
-			logID, log.FitnessCenterID, branchID, i, set.ExerciseName, set.Reps, set.Load); err != nil {
+			INSERT INTO session_log_sets (id, session_log_id, fitness_center_id, branch_id, position, exercise_name, exercise_key, reps, load, load_kg, unit)
+			VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8::text, $8::text::numeric, 'kg')`,
+			logID, log.FitnessCenterID, branchID, i, set.ExerciseName, training.Key(set.ExerciseName), set.Reps, set.Load); err != nil {
 			return err
 		}
 	}

@@ -42,6 +42,7 @@ func MountBookings(e *echo.Echo, svc *scheduleuc.Service, authSvc *authuc.Servic
 	authed.PUT("/:id/log", h.writeLog)
 	authed.GET("/:id/log", h.readLog)
 	h.mountOutcomes(e)
+	h.mountTraining(e)
 }
 
 type bookingBody struct {

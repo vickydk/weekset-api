@@ -22,6 +22,7 @@ type Service struct {
 	Schedule port.ScheduleStore
 	Users    port.UserRepository
 	Balance  port.BalanceStore
+	Training port.TrainingStore
 	Now      func() time.Time
 }
 

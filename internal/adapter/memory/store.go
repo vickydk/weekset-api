@@ -13,45 +13,51 @@ import (
 
 // Store is the account, the refresh family, and password resets.
 type Store struct {
-	mu          sync.Mutex
-	users       map[string]user.User
-	byEmail     map[string]string
-	refresh     []port.RefreshToken
-	resets      []port.PasswordReset
-	members     map[string][]port.MembershipView
-	branches    []port.Branch
-	centers     []storedCenter
-	invites     []port.Invite
-	memberIDs   map[string]string
-	assignments map[string]port.Assignment
-	zones       map[string]string
-	rules       []port.AvailabilityRule
-	exceptions  []port.AvailabilityException
-	held        []heldHour
-	bookings    []port.Booking
-	series      []port.Series
-	skips       []string
-	notices     []port.Notification
-	logs        []port.SessionLog
-	solos       []port.SoloPlan
-	audits      []auditEvent
-	policies    map[string]schedule.Policy
-	ledger      []port.LedgerEntry
-	validUntil  map[string]string
-	lastMail    string
+	mu           sync.Mutex
+	users        map[string]user.User
+	byEmail      map[string]string
+	refresh      []port.RefreshToken
+	resets       []port.PasswordReset
+	members      map[string][]port.MembershipView
+	branches     []port.Branch
+	centers      []storedCenter
+	invites      []port.Invite
+	memberIDs    map[string]string
+	assignments  map[string]port.Assignment
+	zones        map[string]string
+	rules        []port.AvailabilityRule
+	exceptions   []port.AvailabilityException
+	held         []heldHour
+	bookings     []port.Booking
+	series       []port.Series
+	skips        []string
+	notices      []port.Notification
+	logs         []port.SessionLog
+	solos        []port.SoloPlan
+	audits       []auditEvent
+	policies     map[string]schedule.Policy
+	ledger       []port.LedgerEntry
+	validUntil   map[string]string
+	lowNoticed   map[string]string
+	untilNoticed map[string]string
+	profiles     map[string]port.TrainingProfile
+	lastMail     string
 }
 
 // NewStore is empty.
 func NewStore() *Store {
 	return &Store{
-		users:       map[string]user.User{},
-		byEmail:     map[string]string{},
-		members:     map[string][]port.MembershipView{},
-		memberIDs:   map[string]string{},
-		assignments: map[string]port.Assignment{},
-		zones:       map[string]string{},
-		policies:    map[string]schedule.Policy{},
-		validUntil:  map[string]string{},
+		users:        map[string]user.User{},
+		byEmail:      map[string]string{},
+		members:      map[string][]port.MembershipView{},
+		memberIDs:    map[string]string{},
+		assignments:  map[string]port.Assignment{},
+		zones:        map[string]string{},
+		policies:     map[string]schedule.Policy{},
+		validUntil:   map[string]string{},
+		lowNoticed:   map[string]string{},
+		untilNoticed: map[string]string{},
+		profiles:     map[string]port.TrainingProfile{},
 	}
 }
 

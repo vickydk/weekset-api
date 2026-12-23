@@ -94,7 +94,7 @@ func (s *Store) AddEntry(_ context.Context, entry port.LedgerEntry) error {
 		return balance.ErrNotStarted
 	}
 	entry.CreatedAt = time.Now().UTC()
-	s.ledger = append(s.ledger, entry)
+	s.record(entry)
 	return nil
 }
 
@@ -127,11 +127,62 @@ func (s *Store) finish(at int, actorID string, outcome schedule.Outcome) {
 }
 
 func (s *Store) append(booking port.Booking, actorID, reason string, delta int) {
-	s.ledger = append(s.ledger, port.LedgerEntry{
+	s.record(port.LedgerEntry{
 		ID: booking.ID + ":" + reason, FitnessCenterID: booking.FitnessCenterID, ClientUserID: booking.ClientUserID,
 		TrainerUserID: booking.TrainerUserID, ActorUserID: actorID, BookingID: booking.ID, SessionAt: booking.StartsAt,
 		Delta: delta, Reason: reason, CreatedAt: time.Now().UTC(),
 	})
+}
+
+// record adds one row and gives one low notice for each top-up. The caller holds the lock.
+func (s *Store) record(entry port.LedgerEntry) {
+	before, topUp := 0, ""
+	s.ledger = append(s.ledger, entry)
+	for _, row := range s.ledger {
+		if row.FitnessCenterID != entry.FitnessCenterID || row.ClientUserID != entry.ClientUserID {
+			continue
+		}
+		before += row.Delta
+		if row.Reason == balance.ReasonOpening || row.Reason == balance.ReasonAdded {
+			topUp = row.ID
+		}
+	}
+	before -= entry.Delta
+	key := memberKey(entry.ClientUserID, entry.FitnessCenterID)
+	if !balance.TurnsLow(before, before+entry.Delta) || s.lowNoticed[key] == topUp {
+		return
+	}
+	s.lowNoticed[key] = topUp
+	s.tellBoth(entry.FitnessCenterID, entry.ClientUserID, entry.TrainerUserID, balance.NoticeLow+":"+topUp, balance.NoticeLow)
+}
+
+func (s *Store) tellBoth(centerID, clientID, trainerID, id, kind string) {
+	for _, person := range []string{clientID, trainerID} {
+		s.notices = append(s.notices, port.Notification{
+			ID: id + ":" + person, FitnessCenterID: centerID, UserID: person, Kind: kind, ClientUserID: clientID, CreatedAt: time.Now().UTC(),
+		})
+	}
+}
+
+func (s *Store) NoticeValidUntil(_ context.Context, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, assignment := range s.assignments {
+		centerID, clientID := assignment.FitnessCenterID, assignment.ClientUserID
+		key := memberKey(clientID, centerID)
+		until := s.validUntil[key]
+		if until == "" || s.untilNoticed[key] == until || !s.started(centerID, clientID) {
+			continue
+		}
+		today := schedule.LocalDay(now, schedule.Zone(s.zones[centerID]))
+		last := schedule.LocalDay(now.AddDate(0, 0, balance.UntilDays), schedule.Zone(s.zones[centerID]))
+		if until < today || until > last {
+			continue
+		}
+		s.untilNoticed[key] = until
+		s.tellBoth(centerID, clientID, assignment.TrainerUserID, balance.NoticeUntil+":"+until, balance.NoticeUntil)
+	}
+	return nil
 }
 
 func (s *Store) started(centerID, clientID string) bool {

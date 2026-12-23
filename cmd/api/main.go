@@ -64,7 +64,8 @@ func main() {
 		}, peopleSvc, authSvc)
 		httpadapter.MountPeople(router, peopleSvc, authSvc)
 		httpadapter.MountHome(router, &homeuc.Service{Centers: store, Users: store, Schedule: store}, authSvc)
-		scheduleSvc := &scheduleuc.Service{Schedule: store, Users: store, Balance: store}
+		scheduleSvc := &scheduleuc.Service{Schedule: store, Users: store, Balance: store, Training: store}
+		go everyHour(func(ctx context.Context) error { return store.NoticeValidUntil(ctx, time.Now().UTC()) })
 		httpadapter.MountAvailability(router, scheduleSvc, authSvc)
 		httpadapter.MountBookings(router, scheduleSvc, authSvc)
 		httpadapter.MountExercises(router, authSvc)
@@ -75,5 +76,17 @@ func main() {
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Get().Error(context.Background(), "server stopped", logger.Field{Key: "error", Val: err})
 		os.Exit(1)
+	}
+}
+
+// everyHour runs a job now and then once an hour, until the process stops.
+func everyHour(job func(ctx context.Context) error) {
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		if err := job(ctx); err != nil {
+			logger.Get().Error(ctx, "hourly job", logger.Field{Key: "error", Val: err})
+		}
+		cancel()
+		time.Sleep(time.Hour)
 	}
 }

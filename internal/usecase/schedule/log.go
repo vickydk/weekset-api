@@ -23,10 +23,9 @@ func (s *Service) WriteLog(ctx context.Context, userID, bookingID, note string, 
 	if err != nil || booking.TrainerUserID != scope.UserID {
 		return port.SessionLog{}, user.ErrNotFound
 	}
-	for _, set := range sets {
-		if set.ExerciseName == "" || set.Reps < 1 || set.Unit != "kg" || set.Load == "" {
-			return port.SessionLog{}, &membership.AccessError{Code: membership.CodeValidation, Message: "check the session"}
-		}
+	sets, err = cleanSets(sets)
+	if err != nil {
+		return port.SessionLog{}, err
 	}
 	log := port.SessionLog{
 		ID: newID(), BookingID: bookingID, FitnessCenterID: scope.FitnessCenterID,
