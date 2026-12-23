@@ -9,8 +9,9 @@ import (
 	"github.com/vickydk/weekset-api/internal/port"
 )
 
-// WriteLog stores one note and its sets for a booking and marks that booking completed.
-func (s *Service) WriteLog(ctx context.Context, userID, bookingID, note string, sets []port.SessionSet, headers membership.Headers) (port.SessionLog, error) {
+// WriteLog stores one note and its sets for a confirmed session and completes
+// it. An edit passes seen, the updated_at of the log it started from.
+func (s *Service) WriteLog(ctx context.Context, userID, bookingID, note string, sets []port.SessionSet, seen time.Time, headers membership.Headers) (port.SessionLog, error) {
 	scope, err := s.scope(ctx, userID, headers)
 	if err != nil {
 		return port.SessionLog{}, err
@@ -27,16 +28,11 @@ func (s *Service) WriteLog(ctx context.Context, userID, bookingID, note string, 
 			return port.SessionLog{}, &membership.AccessError{Code: membership.CodeValidation, Message: "check the session"}
 		}
 	}
-	existing, err := s.Schedule.FindLog(ctx, scope.FitnessCenterID, bookingID)
-	id := newID()
-	if err == nil {
-		id = existing.ID
-	}
 	log := port.SessionLog{
-		ID: id, BookingID: bookingID, FitnessCenterID: scope.FitnessCenterID,
+		ID: newID(), BookingID: bookingID, FitnessCenterID: scope.FitnessCenterID,
 		Note: note, UpdatedAt: time.Now().UTC(), Sets: sets,
 	}
-	if err := s.Schedule.SaveLog(ctx, log); err != nil {
+	if err := s.Schedule.SaveLog(ctx, log, seen); err != nil {
 		return port.SessionLog{}, err
 	}
 	return s.Schedule.FindLog(ctx, scope.FitnessCenterID, bookingID)

@@ -163,7 +163,8 @@ func (s *Store) ListBookings(ctx context.Context, centerID, clientID, trainerID 
 		SELECT b.id::text, b.fitness_center_id::text, b.branch_id::text,
 		       b.trainer_user_id::text, b.client_user_id::text,
 		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
-		       b.starts_at, b.ends_at, b.status
+		       b.starts_at, b.ends_at, b.status,
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id)
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
 		JOIN users client ON client.id = b.client_user_id
@@ -184,7 +185,8 @@ func (s *Store) ListCompleted(ctx context.Context, centerID, clientID, trainerID
 		SELECT b.id::text, b.fitness_center_id::text, b.branch_id::text,
 		       b.trainer_user_id::text, b.client_user_id::text,
 		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
-		       b.starts_at, b.ends_at, b.status
+		       b.starts_at, b.ends_at, b.status,
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id)
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
 		JOIN users client ON client.id = b.client_user_id
@@ -205,7 +207,7 @@ func scanBookings(rows pgx.Rows) ([]port.Booking, error) {
 	out := []port.Booking{}
 	for rows.Next() {
 		var booking port.Booking
-		if err := rows.Scan(&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID, &booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status); err != nil {
+		if err := rows.Scan(&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID, &booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.HasLog); err != nil {
 			return nil, err
 		}
 		out = append(out, booking)
@@ -219,30 +221,59 @@ func (s *Store) FindBooking(ctx context.Context, centerID, bookingID string) (po
 		SELECT b.id::text, b.fitness_center_id::text, b.branch_id::text,
 		       b.trainer_user_id::text, b.client_user_id::text,
 		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
-		       b.starts_at, b.ends_at, b.status
+		       b.starts_at, b.ends_at, b.status,
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = b.id)
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
 		JOIN users client ON client.id = b.client_user_id
 		WHERE b.fitness_center_id = $1 AND b.id = $2`, centerID, bookingID).Scan(
 		&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID,
-		&booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status)
+		&booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.HasLog)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return port.Booking{}, user.ErrNotFound
 	}
 	return booking, err
 }
 
-func (s *Store) SetBookingStatus(ctx context.Context, centerID, bookingID, status string) error {
+func (s *Store) ChangeStatus(ctx context.Context, centerID, bookingID string, from []schedule.Status, to schedule.Status) error {
+	allowed := make([]string, 0, len(from))
+	for _, status := range from {
+		allowed = append(allowed, string(status))
+	}
 	tag, err := s.pool.Exec(ctx, `
-		UPDATE bookings SET status = $3, updated_at = now()
-		WHERE fitness_center_id = $1 AND id = $2`, centerID, bookingID, status)
+		UPDATE bookings SET status = $4, updated_at = now()
+		WHERE fitness_center_id = $1 AND id = $2 AND status = ANY($3)`, centerID, bookingID, allowed, string(to))
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return user.ErrNotFound
+		return s.missingOrChanged(ctx, centerID, bookingID)
 	}
 	return nil
+}
+
+// missingOrChanged explains an update that touched no row.
+func (s *Store) missingOrChanged(ctx context.Context, centerID, bookingID string) error {
+	var found bool
+	err := s.pool.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM bookings WHERE fitness_center_id = $1 AND id = $2)`, centerID, bookingID).Scan(&found)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return user.ErrNotFound
+	}
+	return schedule.ErrStatusChanged
+}
+
+func (s *Store) ChangeSeriesStatus(ctx context.Context, centerID, seriesID string, from, to schedule.Status) (int, error) {
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE bookings SET status = $4, updated_at = now()
+		WHERE fitness_center_id = $1 AND series_id = $2 AND status = $3`, centerID, seriesID, string(from), string(to))
+	if err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), nil
 }
 
 func (s *Store) SaveSeries(ctx context.Context, series port.Series, bookings []port.Booking) error {
@@ -279,7 +310,8 @@ func (s *Store) SaveSeries(ctx context.Context, series port.Series, bookings []p
 func (s *Store) SeriesBookings(ctx context.Context, centerID, seriesID string) ([]port.Booking, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id::text, fitness_center_id::text, branch_id::text, trainer_user_id::text, client_user_id::text,
-		       '', '', COALESCE(series_id::text, ''), starts_at, ends_at, status
+		       '', '', COALESCE(series_id::text, ''), starts_at, ends_at, status,
+		       EXISTS (SELECT 1 FROM session_logs l WHERE l.booking_id = bookings.id)
 		FROM bookings
 		WHERE fitness_center_id = $1 AND series_id = $2
 		ORDER BY starts_at`, centerID, seriesID)
@@ -293,7 +325,7 @@ func (s *Store) SeriesBookings(ctx context.Context, centerID, seriesID string) (
 func (s *Store) MoveBooking(ctx context.Context, centerID, bookingID string, start, end time.Time) error {
 	tag, err := s.pool.Exec(ctx, `
 		UPDATE bookings SET starts_at = $3, ends_at = $4, updated_at = now()
-		WHERE fitness_center_id = $1 AND id = $2`, centerID, bookingID, start, end)
+		WHERE fitness_center_id = $1 AND id = $2 AND status IN ('requested', 'confirmed')`, centerID, bookingID, start, end)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23P01" {
 		return schedule.ErrHourBooked
@@ -302,7 +334,7 @@ func (s *Store) MoveBooking(ctx context.Context, centerID, bookingID string, sta
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return user.ErrNotFound
+		return s.missingOrChanged(ctx, centerID, bookingID)
 	}
 	return nil
 }
@@ -366,20 +398,36 @@ func (s *Store) ReadNotification(ctx context.Context, centerID, userID, noticeID
 	return notice, nil
 }
 
-func (s *Store) SaveLog(ctx context.Context, log port.SessionLog) error {
+func (s *Store) SaveLog(ctx context.Context, log port.SessionLog, seen time.Time) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var branchID, trainerID string
+	// The booking row is the lock. Two saves for one session run one by one.
+	var branchID, trainerID, status string
 	err = tx.QueryRow(ctx, `
-		SELECT branch_id::text, trainer_user_id::text FROM bookings
-		WHERE id = $1 AND fitness_center_id = $2`, log.BookingID, log.FitnessCenterID).Scan(&branchID, &trainerID)
+		SELECT branch_id::text, trainer_user_id::text, status FROM bookings
+		WHERE id = $1 AND fitness_center_id = $2
+		FOR UPDATE`, log.BookingID, log.FitnessCenterID).Scan(&branchID, &trainerID, &status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return user.ErrNotFound
 	}
 	if err != nil {
+		return err
+	}
+	var stored time.Time
+	hasLog := true
+	err = tx.QueryRow(ctx, `SELECT updated_at FROM session_logs WHERE booking_id = $1`, log.BookingID).Scan(&stored)
+	if errors.Is(err, pgx.ErrNoRows) {
+		hasLog = false
+	} else if err != nil {
+		return err
+	}
+	if err := schedule.CanWriteLog(schedule.Status(status), hasLog); err != nil {
+		return err
+	}
+	if err := schedule.CheckLogVersion(hasLog, stored, seen); err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, `

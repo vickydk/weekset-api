@@ -33,6 +33,8 @@ func MountBookings(e *echo.Echo, svc *scheduleuc.Service, authSvc *authuc.Servic
 	e.GET("/v1/history", h.history, h.auth.requireUser)
 	series := e.Group("/v1/booking-series", h.auth.requireUser)
 	series.POST("", h.repeat)
+	series.POST("/:id/confirm", h.decideSeries(string(schedule.StatusConfirmed)))
+	series.POST("/:id/decline", h.decideSeries(string(schedule.StatusDeclined)))
 	series.POST("/:id/skip", h.skip)
 	series.POST("/:id/move", h.move)
 	e.GET("/v1/notifications", h.inbox, h.auth.requireUser)
@@ -80,7 +82,7 @@ func (h bookingHandler) list(c echo.Context) error {
 	if err != nil {
 		return writeScheduleError(c, err)
 	}
-	out := make([]map[string]string, 0, len(rows))
+	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, bookingJSON(row))
 	}
@@ -94,6 +96,16 @@ func (h bookingHandler) decide(status string) echo.HandlerFunc {
 			return writeScheduleError(c, err)
 		}
 		return c.JSON(http.StatusOK, bookingJSON(booking))
+	}
+}
+
+func (h bookingHandler) decideSeries(status string) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		changed, err := h.svc.DecideSeries(c.Request().Context(), userID(c), c.Param("id"), status, requestHeaders(c))
+		if err != nil {
+			return writeScheduleError(c, err)
+		}
+		return c.JSON(http.StatusOK, map[string]any{"id": c.Param("id"), "status": status, "changed": changed})
 	}
 }
 
@@ -112,7 +124,7 @@ func (h bookingHandler) timetable(c echo.Context) error {
 	if err != nil {
 		return writeScheduleError(c, err)
 	}
-	out := make([]map[string]string, 0, len(rows))
+	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
 		item := bookingJSON(row)
 		delete(item, "trainer_user_id")
@@ -145,7 +157,7 @@ func (h bookingHandler) history(c echo.Context) error {
 	if err != nil {
 		return writeScheduleError(c, err)
 	}
-	out := make([]map[string]string, 0, len(page.Bookings))
+	out := make([]map[string]any, 0, len(page.Bookings))
 	for _, row := range page.Bookings {
 		out = append(out, bookingJSON(row))
 	}
@@ -230,6 +242,9 @@ func (h bookingHandler) openNotice(c echo.Context) error {
 type logBody struct {
 	Note      string        `json:"note"`
 	Exercises []logExercise `json:"exercises"`
+	// ExpectedUpdatedAt is the updated_at of the log being edited. It is left
+	// out for a first log.
+	ExpectedUpdatedAt time.Time `json:"expected_updated_at"`
 }
 
 type logExercise struct {
@@ -258,7 +273,7 @@ func (h bookingHandler) writeLog(c echo.Context) error {
 			})
 		}
 	}
-	log, err := h.svc.WriteLog(c.Request().Context(), userID(c), c.Param("id"), body.Note, sets, requestHeaders(c))
+	log, err := h.svc.WriteLog(c.Request().Context(), userID(c), c.Param("id"), body.Note, sets, body.ExpectedUpdatedAt, requestHeaders(c))
 	if err != nil {
 		return writeScheduleError(c, err)
 	}
@@ -290,12 +305,12 @@ func logJSON(log port.SessionLog) map[string]any {
 	}
 	return map[string]any{
 		"booking_id": log.BookingID, "note": log.Note,
-		"updated_at": log.UpdatedAt.UTC().Format(time.RFC3339), "exercises": out,
+		"updated_at": log.UpdatedAt.UTC().Format(time.RFC3339Nano), "exercises": out,
 	}
 }
 
-func bookingJSON(booking port.Booking) map[string]string {
-	return map[string]string{
+func bookingJSON(booking port.Booking) map[string]any {
+	return map[string]any{
 		"id":              booking.ID,
 		"starts_at":       booking.StartsAt.UTC().Format(time.RFC3339),
 		"ends_at":         booking.EndsAt.UTC().Format(time.RFC3339),
@@ -305,5 +320,6 @@ func bookingJSON(booking port.Booking) map[string]string {
 		"trainer_user_id": booking.TrainerUserID,
 		"client_user_id":  booking.ClientUserID,
 		"series_id":       booking.SeriesID,
+		"has_log":         booking.HasLog,
 	}
 }

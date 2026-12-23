@@ -3,6 +3,8 @@ package port
 import (
 	"context"
 	"time"
+
+	"github.com/vickydk/weekset-api/internal/domain/schedule"
 )
 
 // AvailabilityRule is one weekly hour for a trainer.
@@ -46,7 +48,12 @@ type ScheduleStore interface {
 	ListBookings(ctx context.Context, centerID, clientID, trainerID string, from, to time.Time) ([]Booking, error)
 	FindBooking(ctx context.Context, centerID, bookingID string) (Booking, error)
 	ListCompleted(ctx context.Context, centerID, clientID, trainerID string, before time.Time, limit int) ([]Booking, error)
-	SetBookingStatus(ctx context.Context, centerID, bookingID, status string) error
+	// ChangeStatus moves one booking when it is still in one of the from
+	// statuses. Otherwise it returns schedule.ErrStatusChanged.
+	ChangeStatus(ctx context.Context, centerID, bookingID string, from []schedule.Status, to schedule.Status) error
+	// ChangeSeriesStatus moves every date of a series that is in from, in one
+	// transaction, and returns how many moved.
+	ChangeSeriesStatus(ctx context.Context, centerID, seriesID string, from, to schedule.Status) (int, error)
 	SaveSeries(ctx context.Context, series Series, bookings []Booking) error
 	SeriesBookings(ctx context.Context, centerID, seriesID string) ([]Booking, error)
 	MoveBooking(ctx context.Context, centerID, bookingID string, start, end time.Time) error
@@ -54,7 +61,9 @@ type ScheduleStore interface {
 	AddNotification(ctx context.Context, notice Notification) error
 	ListNotifications(ctx context.Context, centerID, userID string) ([]Notification, error)
 	ReadNotification(ctx context.Context, centerID, userID, noticeID string) (Notification, error)
-	SaveLog(ctx context.Context, log SessionLog) error
+	// SaveLog writes the log and completes the booking in one transaction. seen
+	// is the updated_at the caller edited, and zero for a first log.
+	SaveLog(ctx context.Context, log SessionLog, seen time.Time) error
 	FindLog(ctx context.Context, centerID, bookingID string) (SessionLog, error)
 	SaveSolo(ctx context.Context, plan SoloPlan) error
 	FindSolo(ctx context.Context, centerID, clientID, planDate string) (SoloPlan, error)
@@ -75,6 +84,7 @@ type Booking struct {
 	StartsAt        time.Time
 	EndsAt          time.Time
 	Status          string
+	HasLog          bool
 }
 
 // Series is a fixed weekly pattern.

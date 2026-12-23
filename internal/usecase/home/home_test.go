@@ -127,6 +127,43 @@ func TestHomeUsesTheClockAndTheDayAtTheCenter(t *testing.T) {
 	assert.Equal(t, "squat", card.Solo.First)
 }
 
+func TestTheTrainerSeesRequestsForAnyDayAhead(t *testing.T) {
+	ctx := context.Background()
+	store := memory.NewStore()
+	jakarta := schedule.Zone("Asia/Jakarta")
+	require.NoError(t, store.Create(ctx, user.User{ID: "maya", Email: "maya@weekset.test", DisplayName: "Maya", AccountType: user.AccountClient}))
+	require.NoError(t, store.CreateCenter(ctx, port.CenterDraft{CenterID: "center", BranchID: "branch", Timezone: "Asia/Jakarta"}))
+	store.PutMemberships("pt", []port.MembershipView{{Role: "trainer", Status: "active", FitnessCenterID: "center", BranchID: "branch"}})
+	store.PutMemberships("maya", []port.MembershipView{{Role: "client", Status: "active", FitnessCenterID: "center", BranchID: "branch"}})
+	monday := time.Date(2026, 11, 23, 6, 0, 0, 0, jakarta)
+	put := func(id, series, trainer, status string, start time.Time) {
+		require.NoError(t, store.InsertBooking(ctx, port.Booking{
+			ID: id, SeriesID: series, FitnessCenterID: "center", BranchID: "branch", TrainerUserID: trainer, ClientUserID: "maya",
+			StartsAt: start.UTC(), EndsAt: start.Add(time.Hour).UTC(), Status: status,
+		}))
+	}
+	put("past", "", "pt", "requested", monday.AddDate(0, 0, -7))
+	put("one", "", "pt", "requested", monday.AddDate(0, 0, 3))
+	put("fixed-1", "week", "pt", "requested", monday.AddDate(0, 0, 7))
+	put("fixed-2", "week", "pt", "requested", monday.AddDate(0, 0, 14))
+	put("sure", "", "pt", "confirmed", monday.AddDate(0, 0, 4))
+	put("theirs", "", "other", "requested", monday.AddDate(0, 0, 5))
+	svc := &Service{Centers: store, Users: store, Schedule: store, Now: func() time.Time { return monday.UTC() }}
+
+	card, err := svc.Home(ctx, "pt", membership.Headers{CenterID: "center"})
+	require.NoError(t, err)
+	require.Len(t, card.Requests, 2)
+	assert.Equal(t, "one", card.Requests[0].BookingID)
+	assert.Equal(t, "week", card.Requests[1].SeriesID)
+	require.Len(t, card.Requests[1].Dates, 2)
+	assert.Equal(t, "2026-11-30", card.Requests[1].Dates[0].Day)
+	assert.Equal(t, "06:00", card.Requests[1].Dates[0].Time)
+
+	own, err := svc.Home(ctx, "maya", membership.Headers{CenterID: "center"})
+	require.NoError(t, err)
+	assert.Nil(t, own.Requests)
+}
+
 func newHome() (*Service, *centeruc.Service) {
 	store := memory.NewStore()
 	hasher := password.Hasher{Time: 1, Memory: 8 * 1024, Threads: 1, KeyLen: 16}

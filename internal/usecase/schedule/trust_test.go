@@ -30,9 +30,11 @@ func TestAnotherCenterCannotReadTheLogAndTheAuditKeepsIdsOnly(t *testing.T) {
 	start := time.Date(2026, 11, 23, 7, 0, 0, 0, time.UTC)
 	booked, err := svc.Request(context.Background(), "maya", start, start.Add(time.Hour), membership.Headers{CenterID: "center"})
 	require.NoError(t, err)
+	_, err = svc.Decide(context.Background(), "pt", booked.ID, "confirmed", membership.Headers{CenterID: "center"})
+	require.NoError(t, err)
 	_, err = svc.WriteLog(context.Background(), "pt", booked.ID, "felt strong", []port.SessionSet{{
 		ExerciseName: "squat", Reps: 5, Load: "40", Unit: "kg",
-	}}, membership.Headers{CenterID: "center"})
+	}}, time.Time{}, membership.Headers{CenterID: "center"})
 	require.NoError(t, err)
 
 	_, err = svc.ReadLog(context.Background(), "other", booked.ID, membership.Headers{CenterID: "center"})

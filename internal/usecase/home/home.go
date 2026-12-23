@@ -29,8 +29,25 @@ type Card struct {
 	PrimaryAction string
 	Attention     []Attention
 	Sessions      []Session
+	Requests      []Request
 	Branches      []BranchLoad
 	Solo          *SoloDay
+}
+
+// Request is an hour a client asked for, on any day ahead. A fixed week is one
+// request with every waiting date.
+type Request struct {
+	BookingID  string
+	SeriesID   string
+	ClientName string
+	Dates      []RequestDate
+}
+
+// RequestDate is one waiting hour. Day and Time are the center's.
+type RequestDate struct {
+	StartsAt time.Time
+	Day      string
+	Time     string
 }
 
 // Attention is one thing a manager or the center should do.
@@ -55,6 +72,7 @@ type Session struct {
 	TrainerName string
 	BranchName  string
 	Status      string
+	HasLog      bool
 }
 
 // BranchLoad is one branch on the fitness-center dashboard.
@@ -248,10 +266,16 @@ func (s *Service) withToday(ctx context.Context, scope membership.Scope, card Ca
 		sessions = append(sessions, Session{
 			ID: row.ID, Time: row.StartsAt.In(loc).Format("15:04"), StartsAt: row.StartsAt,
 			ClientName: row.ClientName, TrainerName: row.TrainerName,
-			BranchName: card.BranchName, Status: row.Status,
+			BranchName: card.BranchName, Status: row.Status, HasLog: row.HasLog,
 		})
 	}
 	card.Sessions = sessions
+	if scope.Role == membership.RoleTrainer {
+		card.Requests, err = s.requests(ctx, scope, now, loc)
+		if err != nil {
+			return Card{}, err
+		}
+	}
 	if scope.Role == membership.RoleClient {
 		today := schedule.LocalDay(now, loc)
 		plan, err := s.Schedule.FindSolo(ctx, scope.FitnessCenterID, scope.UserID, today)
@@ -260,6 +284,33 @@ func (s *Service) withToday(ctx context.Context, scope membership.Scope, card Ca
 		}
 	}
 	return card, nil
+}
+
+// requests is every hour that still waits for this trainer, soonest first.
+func (s *Service) requests(ctx context.Context, scope membership.Scope, now time.Time, loc *time.Location) ([]Request, error) {
+	rows, err := s.Schedule.ListBookings(ctx, scope.FitnessCenterID, "", scope.UserID, now, now.AddDate(1, 0, 0))
+	if err != nil {
+		return nil, err
+	}
+	out := []Request{}
+	bySeries := map[string]int{}
+	for _, row := range rows {
+		if row.Status != string(schedule.StatusRequested) {
+			continue
+		}
+		date := RequestDate{
+			StartsAt: row.StartsAt, Day: schedule.LocalDay(row.StartsAt, loc), Time: row.StartsAt.In(loc).Format("15:04"),
+		}
+		if at, ok := bySeries[row.SeriesID]; ok && row.SeriesID != "" {
+			out[at].Dates = append(out[at].Dates, date)
+			continue
+		}
+		bySeries[row.SeriesID] = len(out)
+		out = append(out, Request{
+			BookingID: row.ID, SeriesID: row.SeriesID, ClientName: row.ClientName, Dates: []RequestDate{date},
+		})
+	}
+	return out, nil
 }
 
 func (s *Service) now() time.Time {

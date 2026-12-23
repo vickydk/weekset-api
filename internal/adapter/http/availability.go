@@ -139,6 +139,19 @@ func (h availabilityHandler) hours(c echo.Context) error {
 	return c.JSON(http.StatusOK, body)
 }
 
+// isConflict is a request that was fine when the app loaded and no longer is.
+func isConflict(err error) bool {
+	for _, known := range []error{
+		schedule.ErrHourBooked, schedule.ErrNotWaiting, schedule.ErrNotConfirmed, schedule.ErrCannotCancel,
+		schedule.ErrCannotMove, schedule.ErrLogExists, schedule.ErrLogChanged,
+	} {
+		if errors.Is(err, known) {
+			return true
+		}
+	}
+	return false
+}
+
 func writeScheduleError(c echo.Context, err error) error {
 	var access *membership.AccessError
 	switch {
@@ -148,8 +161,8 @@ func writeScheduleError(c echo.Context, err error) error {
 		apierror.Write(c.Response(), http.StatusUnauthorized, "unauthorized", "unauthorized")
 	case errors.Is(err, user.ErrNotFound):
 		apierror.Write(c.Response(), http.StatusNotFound, "not_found", "not found")
-	case errors.Is(err, schedule.ErrHourBooked):
-		apierror.Write(c.Response(), http.StatusConflict, "conflict", schedule.ErrHourBooked.Error())
+	case isConflict(err):
+		apierror.Write(c.Response(), http.StatusConflict, "conflict", err.Error())
 	default:
 		apierror.Write(c.Response(), http.StatusBadRequest, "validation_error", "check the hours")
 	}

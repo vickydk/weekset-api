@@ -20,6 +20,22 @@ const (
 // ErrHourBooked is the conflict when a trainer already holds that hour.
 var ErrHourBooked = errors.New("hour is already booked")
 
+// A session that is no longer in the state the caller saw. Each one is a
+// conflict, and the app reloads.
+var (
+	// ErrStatusChanged is what a store returns when the row left the expected status.
+	ErrStatusChanged = errors.New("session has changed")
+	ErrNotWaiting    = errors.New("session is not waiting")
+	ErrNotConfirmed  = errors.New("session is not confirmed")
+	ErrCannotCancel  = errors.New("session cannot be cancelled")
+	ErrCannotMove    = errors.New("session cannot be moved")
+	ErrLogExists     = errors.New("log already exists")
+	ErrLogChanged    = errors.New("log has changed")
+)
+
+// Open are the statuses that can still be cancelled or moved.
+var Open = []Status{StatusRequested, StatusConfirmed}
+
 // SeriesWeeks is how many concrete dates a fixed week generates.
 const SeriesWeeks = 8
 
@@ -33,6 +49,32 @@ type Interval struct {
 // HoldsSlot reports whether the status blocks the trainer's hour.
 func HoldsSlot(status Status) bool {
 	return status == StatusRequested || status == StatusConfirmed
+}
+
+// CanWriteLog allows the first log on a confirmed session and an edit of the log
+// a finished one already has.
+func CanWriteLog(status Status, hasLog bool) error {
+	if status == StatusConfirmed || (status == StatusCompleted && hasLog) {
+		return nil
+	}
+	return ErrNotConfirmed
+}
+
+// CheckLogVersion stops a save that would replace a log the caller has not
+// read. seen is the updated_at the caller edited, and zero for a first log.
+// Postgres keeps microseconds, so the rest is dropped.
+func CheckLogVersion(hasLog bool, stored, seen time.Time) error {
+	switch {
+	case !hasLog && seen.IsZero():
+		return nil
+	case !hasLog:
+		return ErrLogChanged
+	case seen.IsZero():
+		return ErrLogExists
+	case !stored.Truncate(time.Microsecond).Equal(seen.Truncate(time.Microsecond)):
+		return ErrLogChanged
+	}
+	return nil
 }
 
 // CheckOverlap rejects a requested or confirmed hour that meets one already held.

@@ -38,6 +38,9 @@ func (h homeHandler) home(c echo.Context) error {
 		"sessions":       timetableJSON(card.Sessions),
 		"branches":       branchJSON(card.Branches),
 	}
+	if card.Requests != nil {
+		body["requests"] = requestJSON(card.Requests)
+	}
 	if card.Solo != nil {
 		body["solo"] = map[string]any{"count": card.Solo.Count, "first": card.Solo.First}
 	}
@@ -52,12 +55,28 @@ func attentionJSON(rows []homeuc.Attention) []map[string]string {
 	return out
 }
 
-func timetableJSON(rows []homeuc.Session) []map[string]string {
-	out := make([]map[string]string, 0, len(rows))
+func timetableJSON(rows []homeuc.Session) []map[string]any {
+	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, map[string]string{
+		out = append(out, map[string]any{
 			"id": row.ID, "time": row.Time, "starts_at": row.StartsAt.UTC().Format(time.RFC3339), "client_name": row.ClientName, "trainer_name": row.TrainerName,
-			"branch_name": row.BranchName, "status": row.Status,
+			"branch_name": row.BranchName, "status": row.Status, "has_log": row.HasLog,
+		})
+	}
+	return out
+}
+
+func requestJSON(rows []homeuc.Request) []map[string]any {
+	out := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		dates := make([]map[string]string, 0, len(row.Dates))
+		for _, date := range row.Dates {
+			dates = append(dates, map[string]string{
+				"starts_at": date.StartsAt.UTC().Format(time.RFC3339), "day": date.Day, "time": date.Time,
+			})
+		}
+		out = append(out, map[string]any{
+			"id": row.BookingID, "series_id": row.SeriesID, "client_name": row.ClientName, "dates": dates,
 		})
 	}
 	return out

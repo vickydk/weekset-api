@@ -58,6 +58,7 @@ func (s *Service) Repeat(ctx context.Context, userID string, start, end time.Tim
 	if err := s.Schedule.SaveSeries(ctx, series, bookings); err != nil {
 		return "", err
 	}
+	s.tellOther(ctx, scope, bookings[0], "series_requested")
 	return seriesID, nil
 }
 
@@ -121,9 +122,10 @@ func (s *Service) Skip(ctx context.Context, userID, seriesID, occurrence string,
 	if err != nil {
 		return err
 	}
-	if err := s.Schedule.SetBookingStatus(ctx, scope.FitnessCenterID, target.ID, string(schedule.StatusCancelled)); err != nil {
-		return err
+	if err := s.Schedule.ChangeStatus(ctx, scope.FitnessCenterID, target.ID, schedule.Open, schedule.StatusCancelled); err != nil {
+		return refuse(err, schedule.ErrCannotCancel)
 	}
+	s.tellOther(ctx, scope, target, string(schedule.StatusCancelled))
 	return s.Schedule.SaveSeriesSkip(ctx, scope.FitnessCenterID, target.BranchID, seriesID, occurrence)
 }
 
@@ -140,7 +142,11 @@ func (s *Service) Move(ctx context.Context, userID, seriesID, occurrence string,
 	if err != nil {
 		return err
 	}
-	return s.Schedule.MoveBooking(ctx, scope.FitnessCenterID, target.ID, start.UTC(), end.UTC())
+	if err := s.Schedule.MoveBooking(ctx, scope.FitnessCenterID, target.ID, start.UTC(), end.UTC()); err != nil {
+		return refuse(err, schedule.ErrCannotMove)
+	}
+	s.tellOther(ctx, scope, target, "moved")
+	return nil
 }
 
 // occurrence finds the booking of a fixed week on one date. The date is the
