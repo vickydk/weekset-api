@@ -53,7 +53,8 @@ func MountAuth(e *echo.Echo, svc *authuc.Service) {
 	h := authHandler{svc: svc}
 	limit := newLimiter(10, time.Minute)
 	v1 := e.Group("/v1")
-	v1.POST("/auth/login", h.login, limit.middleware)
+	// The app logs in at every start, and a whole gym shares one address.
+	v1.POST("/auth/login", h.login, newLimiter(120, time.Minute).middleware)
 	v1.POST("/auth/signup", h.signup, limit.middleware)
 	authed := v1.Group("", h.requireUser)
 	authed.GET("/me", h.me)
