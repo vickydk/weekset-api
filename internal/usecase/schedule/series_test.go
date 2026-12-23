@@ -27,8 +27,9 @@ func TestRepeatMakesEightWeeksAndSkipChangesOneDate(t *testing.T) {
 	require.NoError(t, svc.ReplaceTemplate(context.Background(), "pt", []WindowInput{{Weekday: int(time.Monday), LocalStart: "07:00", LocalEnd: "08:00"}}, membership.Headers{CenterID: "center"}))
 	start := time.Date(2026, 11, 23, 7, 0, 0, 0, time.UTC)
 	end := start.Add(time.Hour)
-	seriesID, err := svc.Repeat(context.Background(), "maya", start, end, membership.Headers{CenterID: "center"})
+	week, err := svc.Repeat(context.Background(), "maya", start, end, membership.Headers{CenterID: "center"})
 	require.NoError(t, err)
+	seriesID := week.ID
 
 	rows, err := store.SeriesBookings(context.Background(), "center", seriesID)
 	require.NoError(t, err)

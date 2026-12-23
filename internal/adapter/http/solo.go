@@ -9,6 +9,7 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/vickydk/weekset-api/internal/domain/exercise"
+	_ "github.com/vickydk/weekset-api/internal/platform/apierror" // the error body in the API docs
 	"github.com/vickydk/weekset-api/internal/port"
 	authuc "github.com/vickydk/weekset-api/internal/usecase/auth"
 	scheduleuc "github.com/vickydk/weekset-api/internal/usecase/schedule"
@@ -33,19 +34,19 @@ func MountSolo(e *echo.Echo, svc *scheduleuc.Service, authSvc *authuc.Service) {
 }
 
 type soloBody struct {
-	ClientUserID string     `json:"client_user_id"`
-	PlanDate     string     `json:"plan_date"`
+	ClientUserID string     `json:"client_user_id" example:"00000000-0000-4000-8000-0000000000c1"`
+	PlanDate     string     `json:"plan_date" example:"2026-11-24"`
 	Items        []soloItem `json:"items"`
 	// ReplaceLogged confirms a new plan for a day the client already logged.
-	ReplaceLogged bool `json:"replace_logged"`
+	ReplaceLogged bool `json:"replace_logged" example:"false"`
 }
 
 type soloItem struct {
-	Slug        string `json:"slug"`
-	Name        string `json:"name"`
-	Sets        int    `json:"sets"`
-	Reps        int    `json:"reps"`
-	RestSeconds int    `json:"rest_seconds"`
+	Slug        string `json:"slug" example:"squat"`
+	Name        string `json:"name" example:"Squat"`
+	Sets        int    `json:"sets" example:"3"`
+	Reps        int    `json:"reps" example:"5"`
+	RestSeconds int    `json:"rest_seconds" example:"60"`
 }
 
 func (b soloBody) Validate() error {
@@ -55,6 +56,23 @@ func (b soloBody) Validate() error {
 	)
 }
 
+// assign godoc
+//
+//	@Summary     Plan a solo day
+//	@Description Trainer only. It replaces the plan of that date. 409 solo_logged means the client already logged it, so ask before sending replace_logged.
+//	@Tags        Solo day
+//	@Accept      json
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       body body soloBody true "body"
+//	@Success     201 {object} map[string]any
+//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
+//	@Router      /v1/solo-plans [post]
 func (h soloHandler) assign(c echo.Context) error {
 	var body soloBody
 	if err := decode(c, &body); err != nil {
@@ -71,6 +89,22 @@ func (h soloHandler) assign(c echo.Context) error {
 	return c.JSON(http.StatusCreated, soloJSON(plan))
 }
 
+// read godoc
+//
+//	@Summary     Read a solo day
+//	@Description A client reads their own. A trainer names client_user_id.
+//	@Tags        Solo day
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       client_user_id query string false "client_user_id"
+//	@Param       date query string false "date"
+//	@Success     200 {object} map[string]any
+//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/solo-plans [get]
 func (h soloHandler) read(c echo.Context) error {
 	plan, err := h.svc.Solo(c.Request().Context(), userID(c), c.QueryParam("client_user_id"), c.QueryParam("date"), requestHeaders(c))
 	if err != nil {
@@ -79,6 +113,19 @@ func (h soloHandler) read(c echo.Context) error {
 	return c.JSON(http.StatusOK, soloJSON(plan))
 }
 
+// clients godoc
+//
+//	@Summary     Clients who can get a solo day
+//	@Description Trainer only.
+//	@Tags        Solo day
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Success     200 {object} map[string]any
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
+//	@Router      /v1/solo-plans/clients [get]
 func (h soloHandler) clients(c echo.Context) error {
 	rows, err := h.svc.Clients(c.Request().Context(), userID(c), requestHeaders(c))
 	if err != nil {
@@ -91,6 +138,23 @@ func (h soloHandler) clients(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{"clients": out})
 }
 
+// remove godoc
+//
+//	@Summary     Delete a solo day
+//	@Description Trainer only.
+//	@Tags        Solo day
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       client_id query string true "client_id"
+//	@Param       date query string true "date"
+//	@Success     204
+//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
+//	@Router      /v1/solo-plans [delete]
 func (h soloHandler) remove(c echo.Context) error {
 	err := h.svc.DeleteSolo(c.Request().Context(), userID(c), c.QueryParam("client_id"), c.QueryParam("date"), requestHeaders(c))
 	if err != nil {
@@ -99,6 +163,19 @@ func (h soloHandler) remove(c echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
+// upcoming godoc
+//
+//	@Summary     The next solo days
+//	@Description Client only.
+//	@Tags        Solo day
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Success     200 {object} map[string]any
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     403 {object} apierror.ErrorResponse "This role cannot do this"
+//	@Router      /v1/solo-plans/upcoming [get]
 func (h soloHandler) upcoming(c echo.Context) error {
 	plans, err := h.svc.UpcomingSolo(c.Request().Context(), userID(c), requestHeaders(c))
 	if err != nil {
@@ -112,24 +189,42 @@ func (h soloHandler) upcoming(c echo.Context) error {
 }
 
 type resultBody struct {
-	Note      string           `json:"note"`
-	Finished  bool             `json:"finished"`
+	Note      string           `json:"note" example:"Slow on the way down"`
+	Finished  bool             `json:"finished" example:"false"`
 	Exercises []resultExercise `json:"exercises"`
 }
 
 type resultExercise struct {
-	Name string      `json:"name"`
+	Name string      `json:"name" example:"Squat"`
 	Sets []resultSet `json:"sets"`
 }
 
 type resultSet struct {
-	Reps int    `json:"reps"`
-	Load string `json:"load"`
-	Done bool   `json:"done"`
+	Reps int    `json:"reps" example:"5"`
+	Load string `json:"load" example:"47.5"`
+	Done bool   `json:"done" example:"true"`
 }
 
 func (b resultBody) Validate() error { return nil }
 
+// writeResult godoc
+//
+//	@Summary     Save what the client did
+//	@Description Client only. Send it again after each tick. finished tells the trainer.
+//	@Tags        Solo day
+//	@Accept      json
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       id path string true "id"
+//	@Param       body body resultBody true "body"
+//	@Success     200 {object} map[string]any
+//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
+//	@Router      /v1/solo-plans/{id}/log [put]
 func (h soloHandler) writeResult(c echo.Context) error {
 	var body resultBody
 	if err := decode(c, &body); err != nil {
@@ -148,6 +243,20 @@ func (h soloHandler) writeResult(c echo.Context) error {
 	return c.JSON(http.StatusOK, resultJSON(log))
 }
 
+// readResult godoc
+//
+//	@Summary     Read what the client did
+//	@Description The client and the assigned trainer.
+//	@Tags        Solo day
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       id path string true "id"
+//	@Success     200 {object} map[string]any
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/solo-plans/{id}/log [get]
 func (h soloHandler) readResult(c echo.Context) error {
 	log, err := h.svc.SoloResult(c.Request().Context(), userID(c), c.Param("id"), requestHeaders(c))
 	if err != nil {

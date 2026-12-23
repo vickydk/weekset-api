@@ -13,7 +13,7 @@ import (
 )
 
 func (s *Store) SaveSolo(ctx context.Context, plan port.SoloPlan, replaceLogged bool) (string, error) {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -55,24 +55,25 @@ func (s *Store) SaveSolo(ctx context.Context, plan port.SoloPlan, replaceLogged 
 
 const soloPlans = `
 	SELECT p.id::text, p.fitness_center_id::text, p.branch_id::text, p.client_user_id::text, p.trainer_user_id::text,
-	       to_char(p.plan_date, 'YYYY-MM-DD'), EXISTS (SELECT 1 FROM solo_logs l WHERE l.solo_plan_id = p.id)
+	       to_char(p.plan_date, 'YYYY-MM-DD'), EXISTS (SELECT 1 FROM solo_logs l WHERE l.solo_plan_id = p.id),
+	       EXISTS (SELECT 1 FROM solo_logs l WHERE l.solo_plan_id = p.id AND l.finished_at IS NOT NULL)
 	FROM solo_plans p WHERE p.fitness_center_id = $1 `
 
 func (s *Store) solos(ctx context.Context, where string, args ...any) ([]port.SoloPlan, error) {
-	rows, err := s.pool.Query(ctx, soloPlans+where+` ORDER BY p.plan_date`, args...)
+	rows, err := s.db(ctx).Query(ctx, soloPlans+where+` ORDER BY p.plan_date`, args...)
 	if err != nil {
 		return nil, err
 	}
 	plans, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (port.SoloPlan, error) {
 		var plan port.SoloPlan
-		err := row.Scan(&plan.ID, &plan.FitnessCenterID, &plan.BranchID, &plan.ClientUserID, &plan.TrainerUserID, &plan.PlanDate, &plan.Logged)
+		err := row.Scan(&plan.ID, &plan.FitnessCenterID, &plan.BranchID, &plan.ClientUserID, &plan.TrainerUserID, &plan.PlanDate, &plan.Logged, &plan.Finished)
 		return plan, err
 	})
 	if err != nil {
 		return nil, err
 	}
 	for i := range plans {
-		rows, err := s.pool.Query(ctx, `
+		rows, err := s.db(ctx).Query(ctx, `
 			SELECT COALESCE(e.slug, ''), COALESCE(x.custom_name, ''), x.sets, x.reps, x.rest_seconds
 			FROM solo_plan_items x LEFT JOIN exercises e ON e.id = x.exercise_id
 			WHERE x.solo_plan_id = $1 ORDER BY x.position`, plans[i].ID)
@@ -115,7 +116,7 @@ func (s *Store) ListSolos(ctx context.Context, centerID, clientID, from, to stri
 }
 
 func (s *Store) DeleteSolo(ctx context.Context, centerID, planID string) error {
-	tag, err := s.pool.Exec(ctx, `
+	tag, err := s.db(ctx).Exec(ctx, `
 		DELETE FROM solo_plans p WHERE p.fitness_center_id = $1 AND p.id = $2
 		  AND NOT EXISTS (SELECT 1 FROM solo_logs l WHERE l.solo_plan_id = p.id)`, centerID, planID)
 	if err == nil && tag.RowsAffected() == 0 {
@@ -125,7 +126,7 @@ func (s *Store) DeleteSolo(ctx context.Context, centerID, planID string) error {
 }
 
 func (s *Store) SaveSoloLog(ctx context.Context, log port.SoloLog, notice port.Notification) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -169,7 +170,7 @@ func (s *Store) SaveSoloLog(ctx context.Context, log port.SoloLog, notice port.N
 	if log.Finished && !finished {
 		_, err := tx.Exec(ctx, `
 			INSERT INTO notifications (id, fitness_center_id, user_id, kind, client_user_id) VALUES ($1, $2, $3, $4, $5)`,
-			notice.ID, notice.FitnessCenterID, notice.UserID, notice.Kind+":", notice.ClientUserID)
+			notice.ID, notice.FitnessCenterID, notice.UserID, notice.Kind, notice.ClientUserID)
 		if err != nil {
 			return err
 		}
@@ -179,7 +180,7 @@ func (s *Store) SaveSoloLog(ctx context.Context, log port.SoloLog, notice port.N
 
 func (s *Store) FindSoloLog(ctx context.Context, centerID, planID string) (port.SoloLog, error) {
 	log := port.SoloLog{PlanID: planID, FitnessCenterID: centerID}
-	err := s.pool.QueryRow(ctx, `
+	err := s.db(ctx).QueryRow(ctx, `
 		SELECT id::text, note, finished_at IS NOT NULL, updated_at FROM solo_logs
 		WHERE fitness_center_id = $1 AND solo_plan_id = $2`, centerID, planID).Scan(&log.ID, &log.Note, &log.Finished, &log.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -188,7 +189,7 @@ func (s *Store) FindSoloLog(ctx context.Context, centerID, planID string) (port.
 	if err != nil {
 		return port.SoloLog{}, err
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db(ctx).Query(ctx, `
 		SELECT exercise_name, reps, COALESCE(trim_scale(load_kg)::text, ''), done FROM solo_log_sets
 		WHERE solo_log_id = $1 ORDER BY position`, log.ID)
 	if err != nil {

@@ -30,7 +30,7 @@ func TestDeclineReleasesAndConfirmHolds(t *testing.T) {
 	}})
 	require.NoError(t, store.AssignTrainer(context.Background(), port.Assignment{FitnessCenterID: "center", BranchID: "branch", ClientUserID: "maya", TrainerUserID: "pt"}))
 	require.NoError(t, store.AssignTrainer(context.Background(), port.Assignment{FitnessCenterID: "center", BranchID: "branch", ClientUserID: "sam", TrainerUserID: "pt"}))
-	svc := &Service{Schedule: store, Users: store}
+	svc := &Service{Schedule: store, Users: store, Now: func() time.Time { return time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC) }}
 	require.NoError(t, svc.ReplaceTemplate(context.Background(), "pt", []WindowInput{{Weekday: int(time.Monday), LocalStart: "07:00", LocalEnd: "08:00"}}, membership.Headers{CenterID: "center"}))
 	from := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
 	hours, err := svc.Hours(context.Background(), "maya", from, from.AddDate(0, 0, 1), "", membership.Headers{CenterID: "center"})

@@ -78,6 +78,9 @@ type LogDraft struct {
 	Source    string
 	Log       port.SessionLog
 	Exercises []training.Exercise
+	// AskLimits is true for a cover trainer who may not read them. The trainer
+	// asks the client before the session.
+	AskLimits bool
 }
 
 // Draft returns the saved log, or the sets of the client's session before this
@@ -98,6 +101,16 @@ func (s *Service) Draft(ctx context.Context, userID, bookingID string, headers m
 	}
 	if err := schedule.CanWriteLog(schedule.Status(booking.Status), hasLog); err != nil {
 		return LogDraft{}, err
+	}
+	if hasLog && booking.CoverFor != "" && !s.coverOpen(booking) {
+		return LogDraft{}, user.ErrNotFound
+	}
+	if booking.CoverFor != "" && !s.coverReads(booking) {
+		draft := LogDraft{Source: draftNothing, Log: port.SessionLog{BookingID: bookingID}, AskLimits: true}
+		if hasLog {
+			draft.Source, draft.Log = draftSaved, saved
+		}
+		return draft, nil
 	}
 	all, err := s.Training.LoggedSets(ctx, scope.FitnessCenterID, booking.ClientUserID)
 	if err != nil {

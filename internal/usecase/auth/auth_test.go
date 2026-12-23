@@ -114,3 +114,17 @@ func newService() (*Service, *memory.Store) {
 	}
 	return svc, store
 }
+
+func TestRenameChangesOnlyTheCallersName(t *testing.T) {
+	svc, store := newService()
+	session, err := svc.Register(context.Background(), RegisterInput{
+		Email: "maya@harbor.club", Password: "long-enough", DisplayName: "Maya", AccountType: user.AccountClient,
+	})
+	require.NoError(t, err)
+	require.NoError(t, svc.Rename(context.Background(), session.Profile.ID, "  Maya Chen "))
+	account, err := store.FindByID(context.Background(), session.Profile.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Maya Chen", account.DisplayName)
+	assert.Equal(t, "maya@harbor.club", account.Email)
+	assert.ErrorIs(t, svc.Rename(context.Background(), "nobody", "X"), user.ErrUnauthorized)
+}

@@ -29,14 +29,22 @@ func TestComingIsTheClientsAnswerAndAMoveClearsIt(t *testing.T) {
 	assert.ErrorIs(t, err, user.ErrNotFound)
 
 	next := jakarta(2026, time.November, 24, 6, 0)
-	moved, err := svc.MoveOne(ctx, "maya", "one", next, next.Add(time.Hour), inCenter)
+	asked, err := svc.MoveOne(ctx, "maya", "one", next, next.Add(time.Hour), inCenter)
 	require.NoError(t, err)
-	assert.Equal(t, "requested", moved.Status)
+	assert.Equal(t, "confirmed", asked.Status, "the old hour stays until the trainer answers")
+	assert.False(t, asked.ComingAt.IsZero())
+	require.NotNil(t, asked.Move)
+	assert.True(t, asked.Move.StartsAt.Equal(next))
+	assert.True(t, asked.Move.ExpiresAt.Equal(jakarta(2026, time.November, 22, 19, 0)), "the old session's cut-off")
+	assert.Equal(t, 1, notices(t, store, "alex", "move_requested"))
+
+	moved, err := svc.ConfirmMove(ctx, "alex", "one", inCenter)
+	require.NoError(t, err)
+	assert.Equal(t, "confirmed", moved.Status)
 	assert.True(t, moved.ComingAt.IsZero())
 	assert.True(t, moved.StartsAt.Equal(next))
-	_, err = svc.Coming(ctx, "maya", "one", inCenter)
-	assert.ErrorIs(t, err, schedule.ErrNotConfirmed)
-	assert.Equal(t, 1, notices(t, store, "alex", "moved"))
+	assert.Nil(t, moved.Move)
+	assert.Equal(t, 1, notices(t, store, "maya", "move_confirmed"))
 }
 
 func TestAMoveNeedsAnOpenHourBeforeTheCutoff(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/vickydk/weekset-api/internal/domain/membership"
+	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/user"
 	"github.com/vickydk/weekset-api/internal/port"
 )
@@ -29,6 +30,7 @@ type Service struct {
 	Centers    port.CenterStore
 	Workspaces port.WorkspaceStore
 	Users      port.UserRepository
+	Schedule   port.ScheduleStore
 	Now        func() time.Time
 }
 
@@ -225,13 +227,33 @@ func (s *Service) Restore(ctx context.Context, userID, targetUserID string, head
 	return s.setStatus(ctx, userID, targetUserID, string(membership.StatusActive), headers)
 }
 
-// Remove deletes the membership and the trainer assignment. Bookings and logs stay.
+// Remove deletes the membership and the trainer assignment. Bookings and logs
+// stay. A trainer with open sessions is refused, because Offboard decides about
+// those first.
 func (s *Service) Remove(ctx context.Context, userID, targetUserID string, headers membership.Headers) error {
 	member, err := s.managed(ctx, userID, targetUserID, headers)
 	if err != nil {
 		return err
 	}
-	return s.Centers.DeleteMembership(ctx, member.centerID, targetUserID)
+	if member.role != string(membership.RoleTrainer) {
+		return s.Centers.DeleteMembership(ctx, member.centerID, targetUserID)
+	}
+	return s.Schedule.Atomic(ctx, func(ctx context.Context) error {
+		if err := s.Schedule.HoldTrainer(ctx, targetUserID); err != nil {
+			return err
+		}
+		open, err := s.Schedule.OpenOf(ctx, member.centerID, targetUserID, s.now())
+		if err != nil {
+			return err
+		}
+		if len(open) > 0 {
+			return schedule.ErrHasSessions
+		}
+		if err := s.Schedule.ClearHours(ctx, member.centerID, targetUserID); err != nil {
+			return err
+		}
+		return s.Centers.DeleteMembership(ctx, member.centerID, targetUserID)
+	})
 }
 
 func (s *Service) setStatus(ctx context.Context, userID, targetUserID, status string, headers membership.Headers) error {
@@ -244,6 +266,7 @@ func (s *Service) setStatus(ctx context.Context, userID, targetUserID, status st
 
 type managedMember struct {
 	centerID string
+	role     string
 }
 
 func (s *Service) managed(ctx context.Context, userID, targetUserID string, headers membership.Headers) (managedMember, error) {
@@ -269,7 +292,7 @@ func (s *Service) managed(ctx context.Context, userID, targetUserID string, head
 	if err := membership.CanManagePeople(actor, scope.FitnessCenterID, branchID, membership.Role(target.Role)); err != nil {
 		return managedMember{}, err
 	}
-	return managedMember{centerID: scope.FitnessCenterID}, nil
+	return managedMember{centerID: scope.FitnessCenterID, role: target.Role}, nil
 }
 
 func (s *Service) branchForInvite(ctx context.Context, scope membership.Scope, branchID string) (string, error) {

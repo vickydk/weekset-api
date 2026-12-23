@@ -82,8 +82,9 @@ func TestSkippingAFixedDateFollowsTheSameRule(t *testing.T) {
 	ctx := context.Background()
 	svc, store := jakartaWeek(t)
 	start := jakarta(2026, time.November, 23, 6, 0)
-	seriesID, err := svc.Repeat(ctx, "maya", start, start.Add(time.Hour), inCenter)
+	week, err := svc.Repeat(ctx, "maya", start, start.Add(time.Hour), inCenter)
 	require.NoError(t, err)
+	seriesID := week.ID
 	_, err = svc.DecideSeries(ctx, "alex", seriesID, "confirmed", inCenter)
 	require.NoError(t, err)
 	at(svc, start.Add(-time.Hour))
@@ -95,7 +96,7 @@ func TestSkippingAFixedDateFollowsTheSameRule(t *testing.T) {
 	assert.Equal(t, "cancelled", rows[1].Status)
 }
 
-func TestANewPolicyDoesNotRewriteAnOldSession(t *testing.T) {
+func TestANewPolicyIsForSessionsBookedAfterIt(t *testing.T) {
 	ctx := context.Background()
 	svc, store := jakartaWeek(t)
 	open(t, svc, 6)
@@ -114,11 +115,15 @@ func TestANewPolicyDoesNotRewriteAnOldSession(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, *old.Counts)
 
-	at(svc, sessionStart.Add(25*time.Hour))
+	confirmed(t, "after", "maya", sessionStart.Add(48*time.Hour), store)
+	at(svc, sessionStart.Add(49*time.Hour))
 	second, err := svc.NoShow(ctx, "alex", "next", inCenter)
 	require.NoError(t, err)
-	assert.False(t, *second.Counts)
-	assert.Equal(t, 5, left(t, svc))
+	assert.True(t, *second.Counts, "booked under the old rule")
+	third, err := svc.NoShow(ctx, "alex", "after", inCenter)
+	require.NoError(t, err)
+	assert.False(t, *third.Counts)
+	assert.Equal(t, 4, left(t, svc))
 }
 
 func TestNoShowAndWaiveBelongToTheTrainer(t *testing.T) {

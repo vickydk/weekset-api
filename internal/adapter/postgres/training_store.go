@@ -12,7 +12,7 @@ import (
 )
 
 func (s *Store) LoggedSets(ctx context.Context, centerID, clientID string) ([]training.Set, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db(ctx).Query(ctx, `
 		SELECT b.id::text AS id, false, b.starts_at AS at, x.exercise_key, x.exercise_name, x.reps, (x.load_kg * 100)::int, x.position AS position
 		FROM session_log_sets x
 		JOIN session_logs l ON l.id = x.session_log_id
@@ -45,7 +45,7 @@ func (s *Store) LoggedSets(ctx context.Context, centerID, clientID string) ([]tr
 
 func (s *Store) FindProfile(ctx context.Context, centerID, clientID string) (port.TrainingProfile, error) {
 	profile := port.TrainingProfile{FitnessCenterID: centerID, ClientUserID: clientID}
-	err := s.pool.QueryRow(ctx, `
+	err := s.db(ctx).QueryRow(ctx, `
 		SELECT goal, limits, to_char(checked_on, 'YYYY-MM-DD'), updated_by::text, updated_at FROM training_profiles
 		WHERE fitness_center_id = $1 AND client_user_id = $2`, centerID, clientID).Scan(
 		&profile.Goal, &profile.Limits, &profile.CheckedOn, &profile.UpdatedBy, &profile.UpdatedAt)
@@ -56,7 +56,7 @@ func (s *Store) FindProfile(ctx context.Context, centerID, clientID string) (por
 }
 
 func (s *Store) SaveProfile(ctx context.Context, profile port.TrainingProfile) error {
-	_, err := s.pool.Exec(ctx, `
+	_, err := s.db(ctx).Exec(ctx, `
 		INSERT INTO training_profiles (fitness_center_id, client_user_id, goal, limits, checked_on, updated_by)
 		VALUES ($1, $2, $3, $4, $5::text::date, $6)
 		ON CONFLICT (fitness_center_id, client_user_id) DO UPDATE
@@ -67,7 +67,7 @@ func (s *Store) SaveProfile(ctx context.Context, profile port.TrainingProfile) e
 }
 
 func (s *Store) DeleteProfile(ctx context.Context, centerID, clientID string) error {
-	_, err := s.pool.Exec(ctx, `
+	_, err := s.db(ctx).Exec(ctx, `
 		DELETE FROM training_profiles WHERE fitness_center_id = $1 AND client_user_id = $2`, centerID, clientID)
 	return err
 }

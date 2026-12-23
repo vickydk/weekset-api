@@ -27,11 +27,15 @@ type Card struct {
 	EmptyTitle    string
 	EmptyMessage  string
 	PrimaryAction string
-	Attention     []Attention
-	Sessions      []Session
-	Requests      []Request
-	Branches      []BranchLoad
-	Solo          *SoloDay
+	// The codes are what the app translates. The texts stay for older apps.
+	QuestionCode string
+	EmptyCode    string
+	ActionCode   string
+	Attention    []Attention
+	Sessions     []Session
+	Requests     []Request
+	Branches     []BranchLoad
+	Solo         *SoloDay
 }
 
 // Request is an hour a client asked for, on any day ahead. A fixed week is one
@@ -41,6 +45,11 @@ type Request struct {
 	SeriesID   string
 	ClientName string
 	Dates      []RequestDate
+	// Move is a new hour for a confirmed session. Dates holds the new hour, and
+	// From is the hour that stays until the trainer answers.
+	Move    bool
+	From    RequestDate
+	Expires time.Time
 }
 
 // RequestDate is one waiting hour. Day and Time are the center's.
@@ -54,14 +63,17 @@ type RequestDate struct {
 type Attention struct {
 	Label  string
 	Action string
+	Code   string
+	Params map[string]string
 }
 
 // SoloDay is the client's plan when one exists. A missing plan stays nil.
 type SoloDay struct {
-	Count  int
-	First  string
-	PlanID string
-	Logged bool
+	Count    int
+	First    string
+	PlanID   string
+	Logged   bool
+	Finished bool
 }
 
 // Session is a timetable row. Time is the clock at the center. It has no note,
@@ -78,6 +90,9 @@ type Session struct {
 	Coming      bool
 	ByTrainer   bool
 	Counts      *bool
+	Cover       bool
+	// MovesTo is the hour a client asked for, or zero.
+	MovesTo time.Time
 }
 
 // BranchLoad is one branch on the fitness-center dashboard.
@@ -111,7 +126,8 @@ func (s *Service) Home(ctx context.Context, userID string, headers membership.He
 			CenterName: name, BranchName: branchLabel(rows, scope),
 			EmptyTitle: "No session today", EmptyMessage: "See open hours.",
 			PrimaryAction: "See open hours",
-			Attention:     []Attention{}, Sessions: []Session{}, Branches: []BranchLoad{},
+			QuestionCode:  "next_session", EmptyCode: "no_session_today", ActionCode: "see_open_hours",
+			Attention: []Attention{}, Sessions: []Session{}, Branches: []BranchLoad{},
 		}
 		return s.withToday(ctx, scope, card)
 	case membership.RoleTrainer:
@@ -119,14 +135,15 @@ func (s *Service) Home(ctx context.Context, userID string, headers membership.He
 		if err != nil {
 			return Card{}, err
 		}
-		action := "Set hours"
+		action, code := "Set hours", "set_hours"
 		if rules > 0 {
-			action = "Your hours are open."
+			action, code = "Your hours are open.", "hours_open"
 		}
 		card := Card{
 			Role: string(scope.Role), Question: "Who needs me today?",
 			CenterName: name, BranchName: branchLabel(rows, scope),
 			EmptyTitle: "No one booked.", EmptyMessage: action, PrimaryAction: action,
+			QuestionCode: "who_needs_me", EmptyCode: "no_one_booked", ActionCode: code,
 			Attention: []Attention{}, Sessions: []Session{}, Branches: []BranchLoad{},
 		}
 		return s.withToday(ctx, scope, card)
@@ -151,12 +168,16 @@ func (s *Service) manager(ctx context.Context, scope membership.Scope, centerNam
 	attention := []Attention{}
 	for _, person := range people {
 		if person.Role == string(membership.RoleClient) && person.TrainerName == "" {
-			attention = append(attention, Attention{Label: person.DisplayName + " has no PT", Action: "Assign"})
+			attention = append(attention, Attention{
+				Label: person.DisplayName + " has no PT", Action: "Assign", Code: "client_without_trainer", Params: map[string]string{"name": person.DisplayName},
+			})
 		}
 	}
 	for _, invite := range invites {
 		if contains(invite.BranchIDs, scope.BranchID) && invite.Role != string(membership.RoleManager) {
-			attention = append(attention, Attention{Label: invite.Email + " has not accepted", Action: "Invite"})
+			attention = append(attention, Attention{
+				Label: invite.Email + " has not accepted", Action: "Invite", Code: "invite_not_accepted", Params: map[string]string{"email": invite.Email},
+			})
 		}
 	}
 	branch := ""
@@ -182,11 +203,15 @@ func (s *Service) manager(ctx context.Context, scope membership.Scope, centerNam
 		CenterName: centerName, BranchName: branch,
 		EmptyTitle: "No one at this branch yet", EmptyMessage: "Invite.",
 		PrimaryAction: "Invite",
-		Attention:     attention, Sessions: []Session{}, Branches: []BranchLoad{},
+		QuestionCode:  "branch_stuck", EmptyCode: "branch_empty", ActionCode: "invite",
+		Attention: attention, Sessions: []Session{}, Branches: []BranchLoad{},
 	}
 	if len(attention) > 0 {
 		card.PrimaryAction = attention[0].Action
-		card.EmptyTitle = ""
+		card.EmptyTitle, card.EmptyCode = "", ""
+		if attention[0].Action == "Assign" {
+			card.ActionCode = "assign"
+		}
 	}
 	if len(attention) > 2 {
 		card.Attention = attention[:2]
@@ -228,11 +253,12 @@ func (s *Service) center(ctx context.Context, scope membership.Scope, centerName
 	card := Card{
 		Role: "center_admin", Question: "Which branch needs an owner?",
 		CenterName: centerName, PrimaryAction: "Invite a manager",
+		QuestionCode: "branch_needs_owner", ActionCode: "invite_manager",
 		Attention: []Attention{}, Sessions: []Session{}, Branches: loads,
 	}
 	if needsManager != "" {
 		card.EmptyTitle = "Invite a manager for " + needsManager + "."
-		card.EmptyMessage = card.EmptyTitle
+		card.EmptyMessage, card.EmptyCode = card.EmptyTitle, "branch_without_manager"
 	}
 	return s.withToday(ctx, scope, card)
 }
@@ -268,7 +294,12 @@ func (s *Service) withToday(ctx context.Context, scope membership.Scope, card Ca
 				continue
 			}
 		}
+		var movesTo time.Time
+		if row.Move != nil {
+			movesTo = row.Move.StartsAt
+		}
 		sessions = append(sessions, Session{
+			Cover: row.CoverFor != "", MovesTo: movesTo,
 			ID: row.ID, Time: row.StartsAt.In(loc).Format("15:04"), StartsAt: row.StartsAt,
 			ClientName: row.ClientName, TrainerName: row.TrainerName,
 			BranchName: card.BranchName, Status: row.Status, HasLog: row.HasLog, Coming: !row.ComingAt.IsZero(), ByTrainer: row.ByTrainer, Counts: row.Counts,
@@ -285,7 +316,7 @@ func (s *Service) withToday(ctx context.Context, scope membership.Scope, card Ca
 		today := schedule.LocalDay(now, loc)
 		plan, err := s.Schedule.FindSolo(ctx, scope.FitnessCenterID, scope.UserID, today)
 		if err == nil && len(plan.Items) > 0 {
-			card.Solo = &SoloDay{Count: len(plan.Items), First: plan.Items[0].Slug + plan.Items[0].CustomName, PlanID: plan.ID, Logged: plan.Logged}
+			card.Solo = &SoloDay{Count: len(plan.Items), First: plan.Items[0].Slug + plan.Items[0].CustomName, PlanID: plan.ID, Logged: plan.Logged, Finished: plan.Finished}
 		}
 	}
 	return card, nil
@@ -300,11 +331,16 @@ func (s *Service) requests(ctx context.Context, scope membership.Scope, now time
 	out := []Request{}
 	bySeries := map[string]int{}
 	for _, row := range rows {
-		if row.Status != string(schedule.StatusRequested) {
+		date := dateOf(row.StartsAt, loc)
+		if row.Move != nil {
+			out = append(out, Request{
+				BookingID: row.ID, SeriesID: row.SeriesID, ClientName: row.ClientName, Dates: []RequestDate{dateOf(row.Move.StartsAt, loc)},
+				Move: true, From: date, Expires: row.Move.ExpiresAt,
+			})
 			continue
 		}
-		date := RequestDate{
-			StartsAt: row.StartsAt, Day: schedule.LocalDay(row.StartsAt, loc), Time: row.StartsAt.In(loc).Format("15:04"),
+		if row.Status != string(schedule.StatusRequested) {
+			continue
 		}
 		if at, ok := bySeries[row.SeriesID]; ok && row.SeriesID != "" {
 			out[at].Dates = append(out[at].Dates, date)
@@ -316,6 +352,10 @@ func (s *Service) requests(ctx context.Context, scope membership.Scope, now time
 		})
 	}
 	return out, nil
+}
+
+func dateOf(start time.Time, loc *time.Location) RequestDate {
+	return RequestDate{StartsAt: start, Day: schedule.LocalDay(start, loc), Time: start.In(loc).Format("15:04")}
 }
 
 func (s *Service) now() time.Time {

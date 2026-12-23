@@ -48,11 +48,24 @@ func (p Policy) Cancel(status Status, byTrainer bool, start, now time.Time) (Out
 	if !now.Before(start) {
 		return Outcome{}, ErrCannotCancel
 	}
-	cutoff := start.Add(-time.Duration(p.CutoffHours) * time.Hour)
-	if now.After(cutoff) {
+	if now.After(p.Cutoff(start)) {
 		return Outcome{Status: StatusLateCancelled, Counts: p.LateCancelCounts}, nil
 	}
 	return Outcome{Status: StatusCancelled}, nil
+}
+
+// Cutoff is the last moment a cancel or a move is in time.
+func (p Policy) Cutoff(start time.Time) time.Time {
+	return start.Add(-time.Duration(p.CutoffHours) * time.Hour)
+}
+
+// MoveDeadline is when a request to move a confirmed session ends: at the old
+// session's cut-off, or at the new hour when that comes first.
+func (p Policy) MoveDeadline(oldStart, newStart time.Time) time.Time {
+	if cutoff := p.Cutoff(oldStart); cutoff.Before(newStart) {
+		return cutoff
+	}
+	return newStart
 }
 
 // NoShow is allowed for a confirmed session from its start.

@@ -42,7 +42,7 @@ func (s *Store) Close() {
 }
 
 func (s *Store) Create(ctx context.Context, account user.User) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO users (id, email, password_hash, display_name, account_type)
+	_, err := s.db(ctx).Exec(ctx, `INSERT INTO users (id, email, password_hash, display_name, account_type)
 		VALUES ($1, $2, $3, $4, $5)`,
 		account.ID, account.Email, account.PasswordHash, account.DisplayName, account.AccountType)
 	if isUnique(err) {
@@ -61,7 +61,7 @@ func (s *Store) FindByID(ctx context.Context, id string) (user.User, error) {
 
 func (s *Store) find(ctx context.Context, sql string, arg any) (user.User, error) {
 	var account user.User
-	err := s.pool.QueryRow(ctx, sql, arg).Scan(&account.ID, &account.Email, &account.PasswordHash, &account.DisplayName, &account.AccountType)
+	err := s.db(ctx).QueryRow(ctx, sql, arg).Scan(&account.ID, &account.Email, &account.PasswordHash, &account.DisplayName, &account.AccountType)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return user.User{}, user.ErrNotFound
 	}
@@ -69,12 +69,12 @@ func (s *Store) find(ctx context.Context, sql string, arg any) (user.User, error
 }
 
 func (s *Store) UpdatePassword(ctx context.Context, id, passwordHash string) error {
-	_, err := s.pool.Exec(ctx, `UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1`, id, passwordHash)
+	_, err := s.db(ctx).Exec(ctx, `UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1`, id, passwordHash)
 	return err
 }
 
 func (s *Store) Memberships(ctx context.Context, userID string) ([]port.MembershipView, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db(ctx).Query(ctx, `
 		SELECT m.id, m.role, m.status, m.fitness_center_id, c.name,
 		       COALESCE(m.branch_id::text, ''), COALESCE(b.name, ''),
 		       COALESCE(ta.trainer_user_id::text, '')
@@ -129,7 +129,7 @@ func (s *Store) Memberships(ctx context.Context, userID string) ([]port.Membersh
 }
 
 func (s *Store) managerBranches(ctx context.Context, membershipID string) ([]port.BranchView, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db(ctx).Query(ctx, `
 		SELECT b.id, b.name
 		FROM manager_branches mb
 		JOIN branches b ON b.id = mb.branch_id
@@ -151,14 +151,14 @@ func (s *Store) managerBranches(ctx context.Context, membershipID string) ([]por
 }
 
 func (s *Store) SaveRefresh(ctx context.Context, token port.RefreshToken) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, family_id)
+	_, err := s.db(ctx).Exec(ctx, `INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, family_id)
 		VALUES ($1, $2, $3, $4, $5)`, token.ID, token.UserID, token.TokenHash, token.ExpiresAt, token.FamilyID)
 	return err
 }
 
 func (s *Store) FindRefresh(ctx context.Context, tokenHash string) (port.RefreshToken, error) {
 	var token port.RefreshToken
-	err := s.pool.QueryRow(ctx, `SELECT id, user_id, family_id, token_hash, expires_at, revoked_at
+	err := s.db(ctx).QueryRow(ctx, `SELECT id, user_id, family_id, token_hash, expires_at, revoked_at
 		FROM refresh_tokens WHERE token_hash = $1`, tokenHash).
 		Scan(&token.ID, &token.UserID, &token.FamilyID, &token.TokenHash, &token.ExpiresAt, &token.RevokedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -168,29 +168,29 @@ func (s *Store) FindRefresh(ctx context.Context, tokenHash string) (port.Refresh
 }
 
 func (s *Store) RevokeRefresh(ctx context.Context, id string, at time.Time) error {
-	_, err := s.pool.Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, id, at)
+	_, err := s.db(ctx).Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, id, at)
 	return err
 }
 
 func (s *Store) RevokeFamily(ctx context.Context, familyID string, at time.Time) error {
-	_, err := s.pool.Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE family_id = $1 AND revoked_at IS NULL`, familyID, at)
+	_, err := s.db(ctx).Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE family_id = $1 AND revoked_at IS NULL`, familyID, at)
 	return err
 }
 
 func (s *Store) RevokeUserRefresh(ctx context.Context, userID string, at time.Time) error {
-	_, err := s.pool.Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL`, userID, at)
+	_, err := s.db(ctx).Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL`, userID, at)
 	return err
 }
 
 func (s *Store) SaveReset(ctx context.Context, reset port.PasswordReset) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO password_resets (id, user_id, token_hash, expires_at)
+	_, err := s.db(ctx).Exec(ctx, `INSERT INTO password_resets (id, user_id, token_hash, expires_at)
 		VALUES ($1, $2, $3, $4)`, reset.ID, reset.UserID, reset.TokenHash, reset.ExpiresAt)
 	return err
 }
 
 func (s *Store) FindReset(ctx context.Context, tokenHash string) (port.PasswordReset, error) {
 	var reset port.PasswordReset
-	err := s.pool.QueryRow(ctx, `SELECT id, user_id, token_hash, expires_at, used_at FROM password_resets WHERE token_hash = $1`, tokenHash).
+	err := s.db(ctx).QueryRow(ctx, `SELECT id, user_id, token_hash, expires_at, used_at FROM password_resets WHERE token_hash = $1`, tokenHash).
 		Scan(&reset.ID, &reset.UserID, &reset.TokenHash, &reset.ExpiresAt, &reset.UsedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return port.PasswordReset{}, user.ErrNotFound
@@ -199,7 +199,7 @@ func (s *Store) FindReset(ctx context.Context, tokenHash string) (port.PasswordR
 }
 
 func (s *Store) MarkResetUsed(ctx context.Context, id string, at time.Time) error {
-	_, err := s.pool.Exec(ctx, `UPDATE password_resets SET used_at = $2 WHERE id = $1`, id, at)
+	_, err := s.db(ctx).Exec(ctx, `UPDATE password_resets SET used_at = $2 WHERE id = $1`, id, at)
 	return err
 }
 

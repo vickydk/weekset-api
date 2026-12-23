@@ -30,6 +30,9 @@ type WorkspaceStore interface {
 	RevokeClientInvite(ctx context.Context, centerID, trainerID, inviteID string) error
 	// FindClientInvite returns user.ErrNotFound unless the link is still open.
 	FindClientInvite(ctx context.Context, tokenHash string, now time.Time) (ClientInvite, error)
+	// ClientInviteUsed reports whether a link that is no longer open was used. An
+	// unknown link returns user.ErrNotFound.
+	ClientInviteUsed(ctx context.Context, tokenHash string) (bool, error)
 	// AcceptClientInvite writes the membership and the assignment together. It
 	// returns user.ErrNotFound when the link was used or revoked meanwhile.
 	AcceptClientInvite(ctx context.Context, inviteID string, draft MembershipDraft, assignment Assignment, now time.Time) error

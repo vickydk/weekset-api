@@ -15,7 +15,7 @@ import (
 )
 
 func (s *Store) SaveOutcome(ctx context.Context, centerID, bookingID, actorID string, from schedule.Status, outcome schedule.Outcome) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -45,7 +45,11 @@ func finish(ctx context.Context, tx pgx.Tx, bookingID, actorID string, outcome s
 		UPDATE bookings SET status = $2, counts_session = $3, outcome_at = now(), updated_at = now(),
 		       cancelled_by = CASE WHEN $2 IN ('cancelled', 'late_cancelled') THEN $4::uuid END
 		WHERE id = $1`, bookingID, string(outcome.Status), outcome.Counts, actorID)
-	if err != nil || !outcome.Counts {
+	if err != nil {
+		return err
+	}
+	// The end of the session frees the hour a waiting move held.
+	if _, err := tx.Exec(ctx, `DELETE FROM booking_moves WHERE booking_id = $1`, bookingID); err != nil || !outcome.Counts {
 		return err
 	}
 	var centerID, clientID, trainerID string
@@ -111,12 +115,12 @@ func noticeLow(ctx context.Context, tx pgx.Tx, centerID, clientID, trainerID str
 	_, err = tx.Exec(ctx, `
 		INSERT INTO notifications (id, fitness_center_id, user_id, kind, client_user_id)
 		SELECT gen_random_uuid(), $1, person, $4, $2
-		FROM unnest(ARRAY[$2::uuid, $3::uuid]) person`, centerID, clientID, trainerID, balance.NoticeLow+":")
+		FROM unnest(ARRAY[$2::uuid, $3::uuid]) person`, centerID, clientID, trainerID, balance.NoticeLow)
 	return err
 }
 
 func (s *Store) NoticeValidUntil(ctx context.Context, now time.Time) error {
-	_, err := s.pool.Exec(ctx, `
+	_, err := s.db(ctx).Exec(ctx, `
 		WITH due AS (
 			UPDATE client_balances b SET until_noticed = b.valid_until
 			FROM fitness_centers c
@@ -133,12 +137,12 @@ func (s *Store) NoticeValidUntil(ctx context.Context, now time.Time) error {
 		SELECT gen_random_uuid(), due.fitness_center_id, a.trainer_user_id, $3::text, due.client_user_id
 		FROM due JOIN trainer_assignments a
 		  ON a.fitness_center_id = due.fitness_center_id AND a.client_user_id = due.client_user_id`,
-		now, balance.UntilDays, balance.NoticeUntil+":")
+		now, balance.UntilDays, balance.NoticeUntil)
 	return err
 }
 
 func (s *Store) Waive(ctx context.Context, centerID, bookingID, actorID string) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -166,7 +170,7 @@ func (s *Store) Waive(ctx context.Context, centerID, bookingID, actorID string) 
 
 func (s *Store) FindPolicy(ctx context.Context, centerID, trainerID string) (schedule.Policy, error) {
 	var policy schedule.Policy
-	err := s.pool.QueryRow(ctx, `
+	err := s.db(ctx).QueryRow(ctx, `
 		SELECT cancel_cutoff_hours, late_cancel_counts, no_show_counts FROM trainer_policies
 		WHERE fitness_center_id = $1 AND trainer_user_id = $2`, centerID, trainerID).Scan(
 		&policy.CutoffHours, &policy.LateCancelCounts, &policy.NoShowCounts)
@@ -177,7 +181,7 @@ func (s *Store) FindPolicy(ctx context.Context, centerID, trainerID string) (sch
 }
 
 func (s *Store) SavePolicy(ctx context.Context, centerID, trainerID string, policy schedule.Policy) error {
-	_, err := s.pool.Exec(ctx, `
+	_, err := s.db(ctx).Exec(ctx, `
 		INSERT INTO trainer_policies (fitness_center_id, trainer_user_id, cancel_cutoff_hours, late_cancel_counts, no_show_counts)
 		VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (fitness_center_id, trainer_user_id) DO UPDATE
@@ -189,14 +193,14 @@ func (s *Store) SavePolicy(ctx context.Context, centerID, trainerID string, poli
 
 const ledgerColumns = `
 	l.id::text, l.fitness_center_id::text, l.client_user_id::text, l.trainer_user_id::text, l.actor_user_id::text,
-	actor.display_name, COALESCE(l.booking_id::text, ''), b.starts_at, l.delta, l.reason, l.note, l.created_at`
+	actor.display_name, COALESCE(l.booking_id::text, ''), b.starts_at, l.delta, l.reason, l.note, l.client_note, l.created_at`
 
 func scanEntry(row pgx.Row, more ...any) (port.LedgerEntry, error) {
 	var entry port.LedgerEntry
 	var sessionAt *time.Time
 	dest := append([]any{
 		&entry.ID, &entry.FitnessCenterID, &entry.ClientUserID, &entry.TrainerUserID, &entry.ActorUserID,
-		&entry.ActorName, &entry.BookingID, &sessionAt, &entry.Delta, &entry.Reason, &entry.Note, &entry.CreatedAt,
+		&entry.ActorName, &entry.BookingID, &sessionAt, &entry.Delta, &entry.Reason, &entry.Note, &entry.ClientNote, &entry.CreatedAt,
 	}, more...)
 	err := row.Scan(dest...)
 	if sessionAt != nil {
@@ -207,13 +211,13 @@ func scanEntry(row pgx.Row, more ...any) (port.LedgerEntry, error) {
 
 func (s *Store) FindBalance(ctx context.Context, centerID, clientID string, limit int) (port.Balance, error) {
 	out := port.Balance{Entries: []port.LedgerEntry{}}
-	err := s.pool.QueryRow(ctx, `
+	err := s.db(ctx).QueryRow(ctx, `
 		SELECT COALESCE(to_char(valid_until, 'YYYY-MM-DD'), '') FROM client_balances
 		WHERE fitness_center_id = $1 AND client_user_id = $2`, centerID, clientID).Scan(&out.ValidUntil)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return port.Balance{}, err
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db(ctx).Query(ctx, `
 		SELECT `+ledgerColumns+`, (sum(l.delta) OVER (ORDER BY l.seq))::int
 		FROM session_ledger l
 		JOIN users actor ON actor.id = l.actor_user_id
@@ -241,7 +245,7 @@ func (s *Store) FindBalance(ctx context.Context, centerID, clientID string, limi
 }
 
 func (s *Store) AddEntry(ctx context.Context, entry port.LedgerEntry) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -273,8 +277,14 @@ func (s *Store) AddEntry(ctx context.Context, entry port.LedgerEntry) error {
 	return tx.Commit(ctx)
 }
 
+func (s *Store) NoteEntry(ctx context.Context, centerID, entryID, note string) error {
+	_, err := s.db(ctx).Exec(ctx, `
+		UPDATE session_ledger SET client_note = $3 WHERE fitness_center_id = $1 AND id = $2`, centerID, entryID, note)
+	return err
+}
+
 func (s *Store) FindEntry(ctx context.Context, centerID, entryID string) (port.LedgerEntry, error) {
-	entry, err := scanEntry(s.pool.QueryRow(ctx, `
+	entry, err := scanEntry(s.db(ctx).QueryRow(ctx, `
 		SELECT `+ledgerColumns+`
 		FROM session_ledger l
 		JOIN users actor ON actor.id = l.actor_user_id
@@ -287,7 +297,7 @@ func (s *Store) FindEntry(ctx context.Context, centerID, entryID string) (port.L
 }
 
 func (s *Store) SetValidUntil(ctx context.Context, centerID, clientID, date string) error {
-	_, err := s.pool.Exec(ctx, `
+	_, err := s.db(ctx).Exec(ctx, `
 		INSERT INTO client_balances (fitness_center_id, client_user_id, valid_until)
 		VALUES ($1, $2, NULLIF($3, '')::date)
 		ON CONFLICT (fitness_center_id, client_user_id) DO UPDATE

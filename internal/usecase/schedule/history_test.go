@@ -59,8 +59,9 @@ func TestSkipAndMoveUseTheDateAtTheCenter(t *testing.T) {
 	ctx := context.Background()
 	// 06:00 on Monday in Jakarta is 23:00 on Sunday in UTC.
 	start := jakarta(2026, time.November, 23, 6, 0)
-	seriesID, err := svc.Repeat(ctx, "maya", start, start.Add(time.Hour), inCenter)
+	week, err := svc.Repeat(ctx, "maya", start, start.Add(time.Hour), inCenter)
 	require.NoError(t, err)
+	seriesID := week.ID
 
 	assert.ErrorIs(t, svc.Skip(ctx, "maya", seriesID, "2026-11-22", inCenter), user.ErrNotFound)
 	require.NoError(t, svc.Skip(ctx, "maya", seriesID, "2026-11-23", inCenter))

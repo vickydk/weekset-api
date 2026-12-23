@@ -28,7 +28,7 @@ func TestWritingALogCompletesTheBooking(t *testing.T) {
 		Branches: []port.BranchView{{ID: "branch", Name: "Downtown"}},
 	}})
 	require.NoError(t, store.AssignTrainer(context.Background(), port.Assignment{FitnessCenterID: "center", BranchID: "branch", ClientUserID: "maya", TrainerUserID: "pt"}))
-	svc := &Service{Schedule: store, Users: store}
+	svc := &Service{Schedule: store, Users: store, Now: func() time.Time { return time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC) }}
 	require.NoError(t, svc.ReplaceTemplate(context.Background(), "pt", []WindowInput{{Weekday: int(time.Monday), LocalStart: "07:00", LocalEnd: "08:00"}}, membership.Headers{CenterID: "center"}))
 	start := time.Date(2026, 11, 23, 7, 0, 0, 0, time.UTC)
 	booked, err := svc.Request(context.Background(), "maya", start, start.Add(time.Hour), membership.Headers{CenterID: "center"})

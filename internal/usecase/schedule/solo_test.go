@@ -98,6 +98,10 @@ func TestTheClientsResultStaysTheirs(t *testing.T) {
 		return err
 	}
 	require.NoError(t, save(false))
+	begun, err := svc.Solo(ctx, "alex", "maya", "2026-11-20", inCenter)
+	require.NoError(t, err)
+	assert.True(t, begun.Logged)
+	assert.False(t, begun.Finished, "one ticked set does not end the day")
 	assert.Equal(t, 0, notices(t, store, "alex", "solo_done"))
 	require.NoError(t, save(true))
 	require.NoError(t, save(true))

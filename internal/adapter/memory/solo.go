@@ -35,7 +35,8 @@ func (s *Store) solosWhere(centerID string, match func(port.SoloPlan) bool) []po
 	out := []port.SoloPlan{}
 	for _, plan := range s.solos {
 		if plan.FitnessCenterID == centerID && match(plan) {
-			_, plan.Logged = s.soloLogs[plan.ID]
+			log, logged := s.soloLogs[plan.ID]
+			plan.Logged, plan.Finished = logged, log.Finished
 			out = append(out, plan)
 		}
 	}

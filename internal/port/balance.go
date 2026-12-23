@@ -18,8 +18,10 @@ type LedgerEntry struct {
 	Delta           int
 	Reason          string
 	Note            string
-	CreatedAt       time.Time
-	Left            int
+	// ClientNote is what the client wrote when they reported this row.
+	ClientNote string
+	CreatedAt  time.Time
+	Left       int
 }
 
 // Balance is the sum of a client's ledger. Started is false until the trainer
@@ -39,6 +41,8 @@ type BalanceStore interface {
 	// AddEntry writes an opening, an added, or a correction row. A second
 	// opening is balance.ErrStarted, and any other first row is balance.ErrNotStarted.
 	AddEntry(ctx context.Context, entry LedgerEntry) error
+	// NoteEntry keeps what the client wrote about one row.
+	NoteEntry(ctx context.Context, centerID, entryID, note string) error
 	FindEntry(ctx context.Context, centerID, entryID string) (LedgerEntry, error)
 	// NoticeValidUntil tells each client and trainer once when the valid-until
 	// date is a week away, counted in the center's days.

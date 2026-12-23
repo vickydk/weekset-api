@@ -23,6 +23,9 @@ func (s *Service) WriteLog(ctx context.Context, userID, bookingID, note string, 
 	if err != nil || booking.TrainerUserID != scope.UserID {
 		return port.SessionLog{}, user.ErrNotFound
 	}
+	if booking.CoverFor != "" && !seen.IsZero() && !s.coverOpen(booking) {
+		return port.SessionLog{}, user.ErrNotFound
+	}
 	sets, err = cleanSets(sets)
 	if err != nil {
 		return port.SessionLog{}, err
@@ -37,7 +40,9 @@ func (s *Service) WriteLog(ctx context.Context, userID, bookingID, note string, 
 	return s.Schedule.FindLog(ctx, scope.FitnessCenterID, bookingID)
 }
 
-// ReadLog returns the log to the trainer who wrote it or the client who trained.
+// ReadLog returns the log to the trainer who wrote it, the client who trained,
+// and the client's own trainer when another one covered. A cover trainer reads
+// it until the cover ends.
 func (s *Service) ReadLog(ctx context.Context, userID, bookingID string, headers membership.Headers) (port.SessionLog, error) {
 	scope, err := s.scope(ctx, userID, headers)
 	if err != nil {
@@ -49,7 +54,9 @@ func (s *Service) ReadLog(ctx context.Context, userID, bookingID string, headers
 	}
 	switch scope.Role {
 	case membership.RoleTrainer:
-		if booking.TrainerUserID != scope.UserID {
+		covers := booking.TrainerUserID == scope.UserID && booking.CoverFor != ""
+		theirs := booking.TrainerUserID == scope.UserID || booking.CoverFor == scope.UserID
+		if !theirs || covers && !s.coverOpen(booking) {
 			return port.SessionLog{}, user.ErrNotFound
 		}
 	case membership.RoleClient:

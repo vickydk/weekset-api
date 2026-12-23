@@ -8,6 +8,7 @@ import (
 	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/labstack/echo/v4"
 
+	_ "github.com/vickydk/weekset-api/internal/platform/apierror" // the error body in the API docs
 	"github.com/vickydk/weekset-api/internal/port"
 	authuc "github.com/vickydk/weekset-api/internal/usecase/auth"
 	centeruc "github.com/vickydk/weekset-api/internal/usecase/center"
@@ -36,11 +37,11 @@ func MountWorkspaces(e *echo.Echo, centers *centeruc.Service, people *peopleuc.S
 }
 
 type workspaceBody struct {
-	Email         string `json:"email"`
-	Password      string `json:"password"`
-	DisplayName   string `json:"display_name"`
-	WorkplaceName string `json:"workplace_name"`
-	Timezone      string `json:"timezone"`
+	Email         string `json:"email" example:"maya@example.com"`
+	Password      string `json:"password" example:"a long password"`
+	DisplayName   string `json:"display_name" example:"Maya"`
+	WorkplaceName string `json:"workplace_name" example:"Alex Gym"`
+	Timezone      string `json:"timezone" example:"Asia/Jakarta"`
 }
 
 func (b workspaceBody) Validate() error {
@@ -53,6 +54,19 @@ func (b workspaceBody) Validate() error {
 	)
 }
 
+// open godoc
+//
+//	@Summary     Start as a trainer without a club
+//	@Description Creates the account, a workplace and the membership together. Take the time zone from the phone. Keep both tokens in secure storage.
+//	@Tags        Clients
+//	@Accept      json
+//	@Produce     json
+//	@Param       body body workspaceBody true "body"
+//	@Success     201 {object} sessionResponse
+//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
+//	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
+//	@Failure     429 {object} apierror.ErrorResponse "Too many tries. Wait a minute"
+//	@Router      /v1/trainer-workspaces [post]
 func (h workspaceHandler) open(c echo.Context) error {
 	var body workspaceBody
 	if err := decode(c, &body); err != nil {
@@ -69,13 +83,29 @@ func (h workspaceHandler) open(c echo.Context) error {
 }
 
 type clientInviteBody struct {
-	ClientName string `json:"client_name"`
+	ClientName string `json:"client_name" example:"Maya"`
 }
 
 func (b clientInviteBody) Validate() error {
 	return validation.ValidateStruct(&b, validation.Field(&b.ClientName, validation.Required, validation.RuneLength(1, 80)))
 }
 
+// invite godoc
+//
+//	@Summary     Make an invite for one client
+//	@Description A trainer in their own workplace. token and link are in the answer once. link is empty until the domain is set, so show the token as a code.
+//	@Tags        Clients
+//	@Accept      json
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       body body clientInviteBody true "body"
+//	@Success     201 {object} map[string]string
+//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/client-invites [post]
 func (h workspaceHandler) invite(c echo.Context) error {
 	var body clientInviteBody
 	if err := decode(c, &body); err != nil {
@@ -94,6 +124,19 @@ func (h workspaceHandler) invite(c echo.Context) error {
 	return c.JSON(http.StatusCreated, out)
 }
 
+// list godoc
+//
+//	@Summary     The open invites
+//	@Description Without the tokens.
+//	@Tags        Clients
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Success     200 {object} map[string]any
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/client-invites [get]
 func (h workspaceHandler) list(c echo.Context) error {
 	invites, err := h.people.ClientInvites(c.Request().Context(), userID(c), requestHeaders(c))
 	if err != nil {
@@ -106,6 +149,20 @@ func (h workspaceHandler) list(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{"invites": out})
 }
 
+// revoke godoc
+//
+//	@Summary     Stop an invite
+//	@Description It joins nobody from now on.
+//	@Tags        Clients
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       id path string true "id"
+//	@Success     204
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/client-invites/{id} [delete]
 func (h workspaceHandler) revoke(c echo.Context) error {
 	if err := h.people.RevokeClientInvite(c.Request().Context(), userID(c), c.Param("id"), requestHeaders(c)); err != nil {
 		return writeCenterError(c, err)
@@ -113,6 +170,17 @@ func (h workspaceHandler) revoke(c echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
+// preview godoc
+//
+//	@Summary     Who an invite connects to
+//	@Description Needs no account. The error code is invite_invalid, invite_expired or invite_used.
+//	@Tags        Clients
+//	@Produce     json
+//	@Param       token query string true "token"
+//	@Success     200 {object} map[string]string
+//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
+//	@Failure     429 {object} apierror.ErrorResponse "Too many tries. Wait a minute"
+//	@Router      /v1/client-invites/preview [get]
 func (h workspaceHandler) preview(c echo.Context) error {
 	invite, err := h.people.PreviewClientInvite(c.Request().Context(), c.QueryParam("token"))
 	if err != nil {
@@ -122,13 +190,29 @@ func (h workspaceHandler) preview(c echo.Context) error {
 }
 
 type tokenBody struct {
-	Token string `json:"token"`
+	Token string `json:"token" example:"opaque"`
 }
 
 func (b tokenBody) Validate() error {
 	return validation.ValidateStruct(&b, validation.Field(&b.Token, validation.Required))
 }
 
+// accept godoc
+//
+//	@Summary     Join the trainer
+//	@Description Client only. 409 client_account_only means the person is signed in with another kind of account.
+//	@Tags        Clients
+//	@Accept      json
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       body body tokenBody true "body"
+//	@Success     204
+//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     409 {object} apierror.ErrorResponse "Something changed meanwhile. Branch on error.code"
+//	@Router      /v1/client-invites/accept [post]
 func (h workspaceHandler) accept(c echo.Context) error {
 	var body tokenBody
 	if err := decode(c, &body); err != nil {

@@ -25,12 +25,17 @@ func (s *Service) Decide(ctx context.Context, userID, bookingID, status string, 
 		if scope.Role != membership.RoleTrainer {
 			return port.Booking{}, user.ErrNotFound
 		}
-		err := s.Schedule.ChangeStatus(ctx, scope.FitnessCenterID, bookingID, []schedule.Status{schedule.StatusRequested}, next)
+		err := s.Schedule.Atomic(ctx, func(ctx context.Context) error {
+			err := s.Schedule.ChangeStatus(ctx, scope.FitnessCenterID, bookingID, []schedule.Status{schedule.StatusRequested}, next)
+			if err != nil {
+				return refuse(err, schedule.ErrNotWaiting)
+			}
+			return s.tellOther(ctx, scope, booking, status)
+		})
 		if err != nil {
-			return port.Booking{}, refuse(err, schedule.ErrNotWaiting)
+			return port.Booking{}, err
 		}
 		booking.Status = status
-		s.tellOther(ctx, scope, booking, status)
 		return booking, nil
 	case schedule.StatusCancelled:
 		return s.cancel(ctx, scope, booking)
@@ -53,25 +58,34 @@ func (s *Service) DecideSeries(ctx context.Context, userID, seriesID, status str
 	if err != nil {
 		return 0, err
 	}
-	if scope.Role != membership.RoleTrainer || len(rows) == 0 || rows[0].TrainerUserID != scope.UserID {
-		return 0, user.ErrNotFound
-	}
-	changed, err := s.Schedule.ChangeSeriesStatus(ctx, scope.FitnessCenterID, seriesID, schedule.StatusRequested, next)
-	if err != nil {
-		return 0, err
-	}
-	if changed == 0 {
-		return 0, schedule.ErrNotWaiting
-	}
-	first := rows[0]
-	for _, row := range rows {
-		if row.Status == string(schedule.StatusRequested) {
-			first = row
-			break
+	// Every waiting date belongs to the client's trainer of now. An older date
+	// can belong to one who left.
+	var first *port.Booking
+	theirs := false
+	for i, row := range rows {
+		theirs = theirs || row.TrainerUserID == scope.UserID
+		if first == nil && row.TrainerUserID == scope.UserID && row.Status == string(schedule.StatusRequested) {
+			first = &rows[i]
 		}
 	}
-	s.tellOther(ctx, scope, first, "series_"+status)
-	return changed, nil
+	if scope.Role != membership.RoleTrainer || !theirs {
+		return 0, user.ErrNotFound
+	}
+	if first == nil {
+		return 0, schedule.ErrNotWaiting
+	}
+	changed := 0
+	err = s.Schedule.Atomic(ctx, func(ctx context.Context) error {
+		changed, err = s.Schedule.ChangeSeriesStatus(ctx, scope.FitnessCenterID, seriesID, schedule.StatusRequested, next)
+		if err != nil {
+			return err
+		}
+		if changed == 0 {
+			return schedule.ErrNotWaiting
+		}
+		return s.tellOther(ctx, scope, *first, "series_"+status)
+	})
+	return changed, err
 }
 
 // refuse turns a lost race into the message for the action that lost it.
@@ -82,15 +96,19 @@ func refuse(err, refused error) error {
 	return err
 }
 
-// tellOther leaves an in-app update for the person who did not act. A failed
-// update does not undo the change.
-func (s *Service) tellOther(ctx context.Context, scope membership.Scope, booking port.Booking, kind string) {
+// tellOther leaves an in-app update for the person who did not act. The caller
+// runs it in the transaction of the change, so both happen or neither does.
+func (s *Service) tellOther(ctx context.Context, scope membership.Scope, booking port.Booking, kind string) error {
 	to := booking.ClientUserID
 	if scope.UserID == booking.ClientUserID {
 		to = booking.TrainerUserID
 	}
-	_ = s.Schedule.AddNotification(ctx, port.Notification{
-		ID: newID(), FitnessCenterID: scope.FitnessCenterID, UserID: to, Kind: kind, BookingID: booking.ID,
+	return s.tell(ctx, scope.FitnessCenterID, to, booking.ID, kind)
+}
+
+func (s *Service) tell(ctx context.Context, centerID, userID, bookingID, kind string) error {
+	return s.Schedule.AddNotification(ctx, port.Notification{
+		ID: newID(), FitnessCenterID: centerID, UserID: userID, Kind: kind, BookingID: bookingID,
 	})
 }
 

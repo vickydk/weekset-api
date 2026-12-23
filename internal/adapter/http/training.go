@@ -9,6 +9,7 @@ import (
 
 	"github.com/vickydk/weekset-api/internal/domain/training"
 	"github.com/vickydk/weekset-api/internal/domain/user"
+	_ "github.com/vickydk/weekset-api/internal/platform/apierror" // the error body in the API docs
 	"github.com/vickydk/weekset-api/internal/port"
 	scheduleuc "github.com/vickydk/weekset-api/internal/usecase/schedule"
 )
@@ -30,6 +31,20 @@ func (h bookingHandler) mountTraining(e *echo.Echo) {
 	authed.PUT("/clients/:id/training-profile", h.setProfile)
 }
 
+// draft godoc
+//
+//	@Summary     What the session log opens with
+//	@Description The trainer of the session. source is existing, last_session or empty. ask_limits is true when a cover trainer may not read the limits.
+//	@Tags        Session log
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       id path string true "id"
+//	@Success     200 {object} map[string]any
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/bookings/{id}/log-draft [get]
 func (h bookingHandler) draft(c echo.Context) error {
 	draft, err := h.svc.Draft(c.Request().Context(), userID(c), c.Param("id"), requestHeaders(c))
 	if err != nil {
@@ -45,9 +60,23 @@ func (h bookingHandler) draft(c echo.Context) error {
 	}
 	out["source"] = draft.Source
 	out["last_loads"] = loads
+	out["ask_limits"] = draft.AskLimits
 	return c.JSON(http.StatusOK, out)
 }
 
+// clients godoc
+//
+//	@Summary     The trainer's clients
+//	@Description Trainer only, with the next session of each.
+//	@Tags        Clients
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Success     200 {object} map[string]any
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/clients [get]
 func (h bookingHandler) clients(c echo.Context) error {
 	cards, err := h.svc.ClientCards(c.Request().Context(), userID(c), requestHeaders(c))
 	if err != nil {
@@ -60,6 +89,20 @@ func (h bookingHandler) clients(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{"clients": out})
 }
 
+// client godoc
+//
+//	@Summary     One client
+//	@Description Trainer only, with the next and the recent sessions.
+//	@Tags        Clients
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       id path string true "id"
+//	@Success     200 {object} map[string]any
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/clients/{id} [get]
 func (h bookingHandler) client(c echo.Context) error {
 	card, err := h.svc.ClientPage(c.Request().Context(), userID(c), c.Param("id"), requestHeaders(c))
 	if err != nil {
@@ -82,6 +125,21 @@ func clientJSON(card scheduleuc.ClientCard) map[string]any {
 	return map[string]any{"id": card.Client.UserID, "name": card.Client.DisplayName, "next_session": next}
 }
 
+// progress godoc
+//
+//	@Summary     Every exercise with its best load
+//	@Description A client reads their own. A trainer names a client.
+//	@Tags        Progress
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       id path string true "id"
+//	@Success     200 {object} map[string]any
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/progress [get]
+//	@Router      /v1/clients/{id}/progress [get]
 func (h bookingHandler) progress(c echo.Context) error {
 	exercises, zone, err := h.svc.Progress(c.Request().Context(), userID(c), c.Param("id"), requestHeaders(c))
 	if err != nil {
@@ -94,6 +152,22 @@ func (h bookingHandler) progress(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{"exercises": out})
 }
 
+// exercise godoc
+//
+//	@Summary     One exercise over time
+//	@Description A client reads their own. A trainer names a client. key is exercise_key, escaped.
+//	@Tags        Progress
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       key path string true "exercise_key"
+//	@Param       id path string true "id"
+//	@Success     200 {object} map[string]any
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/progress/{key} [get]
+//	@Router      /v1/clients/{id}/progress/{key} [get]
 func (h bookingHandler) exercise(c echo.Context) error {
 	exercises, zone, err := h.svc.Progress(c.Request().Context(), userID(c), c.Param("id"), requestHeaders(c))
 	if err != nil {
@@ -137,12 +211,27 @@ func exerciseJSON(exercise training.Exercise, zone *time.Location) map[string]an
 }
 
 type profileBody struct {
-	Goal   string `json:"goal"`
-	Limits string `json:"limits"`
+	Goal   string `json:"goal" example:"Run 10 km"`
+	Limits string `json:"limits" example:"Left knee"`
 }
 
 func (b profileBody) Validate() error { return nil }
 
+// profile godoc
+//
+//	@Summary     Goal and limits
+//	@Description A client reads their own. A trainer names a client. checked_on is when somebody last checked it.
+//	@Tags        Goal and limits
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       id path string true "id"
+//	@Success     200 {object} map[string]any
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/training-profile [get]
+//	@Router      /v1/clients/{id}/training-profile [get]
 func (h bookingHandler) profile(c echo.Context) error {
 	profile, err := h.svc.Profile(c.Request().Context(), userID(c), c.Param("id"), requestHeaders(c))
 	if err != nil {
@@ -151,6 +240,24 @@ func (h bookingHandler) profile(c echo.Context) error {
 	return c.JSON(http.StatusOK, trainingJSON(profile))
 }
 
+// setProfile godoc
+//
+//	@Summary     Save the goal and limits
+//	@Description The client or the assigned trainer. Saving the same text is a new check.
+//	@Tags        Goal and limits
+//	@Accept      json
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Param       id path string true "id"
+//	@Param       body body profileBody true "body"
+//	@Success     200 {object} map[string]any
+//	@Failure     400 {object} apierror.ErrorResponse "The body or a parameter is not valid"
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/training-profile [put]
+//	@Router      /v1/clients/{id}/training-profile [put]
 func (h bookingHandler) setProfile(c echo.Context) error {
 	var body profileBody
 	if err := decode(c, &body); err != nil {
@@ -163,6 +270,19 @@ func (h bookingHandler) setProfile(c echo.Context) error {
 	return c.JSON(http.StatusOK, trainingJSON(profile))
 }
 
+// deleteProfile godoc
+//
+//	@Summary     Delete the goal and limits
+//	@Description Client only.
+//	@Tags        Goal and limits
+//	@Produce     json
+//	@Security    BearerAuth
+//	@Param       X-Weekset-Center header string false "The selected center, for a person with more than one"
+//	@Param       X-Weekset-Branch header string false "The selected branch, for a manager or the center account"
+//	@Success     204
+//	@Failure     401 {object} apierror.ErrorResponse "Renew the session, then try once more"
+//	@Failure     404 {object} apierror.ErrorResponse "It does not exist, or it is not the caller's"
+//	@Router      /v1/training-profile [delete]
 func (h bookingHandler) deleteProfile(c echo.Context) error {
 	if err := h.svc.DeleteProfile(c.Request().Context(), userID(c), requestHeaders(c)); err != nil {
 		return writeScheduleError(c, err)

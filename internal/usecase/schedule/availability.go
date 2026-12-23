@@ -23,6 +23,7 @@ type Service struct {
 	Users    port.UserRepository
 	Balance  port.BalanceStore
 	Training port.TrainingStore
+	Centers  port.CenterStore
 	Now      func() time.Time
 }
 

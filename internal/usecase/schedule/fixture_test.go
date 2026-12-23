@@ -41,7 +41,7 @@ func jakartaWeek(t *testing.T) (*Service, *memory.Store) {
 	for _, client := range []string{"maya", "sam"} {
 		require.NoError(t, store.AssignTrainer(ctx, port.Assignment{FitnessCenterID: "center", BranchID: "branch", ClientUserID: client, TrainerUserID: "alex"}))
 	}
-	svc := &Service{Schedule: store, Users: store, Balance: store, Training: store}
+	svc := &Service{Schedule: store, Users: store, Balance: store, Training: store, Centers: store}
 	at(svc, jakarta(2026, time.November, 20, 9, 0))
 	windows := []WindowInput{}
 	for day := 0; day < 7; day++ {
@@ -56,6 +56,7 @@ func jakartaWeek(t *testing.T) (*Service, *memory.Store) {
 // at sets the server's clock.
 func at(svc *Service, now time.Time) {
 	svc.Now = func() time.Time { return now.UTC() }
+	svc.Schedule.(*memory.Store).SetClock(svc.Now)
 }
 
 // jakarta is a wall-clock time at the center.

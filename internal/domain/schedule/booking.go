@@ -33,10 +33,19 @@ var (
 	ErrStarted       = errors.New("session has already started")
 	ErrLogExists     = errors.New("log already exists")
 	ErrLogChanged    = errors.New("log has changed")
+	ErrMoveWaiting   = errors.New("a move is already waiting")
+	ErrMoveClosed    = errors.New("this move is no longer waiting")
+	ErrNoFreeDates   = errors.New("no date is free")
 )
 
 // Open are the statuses that can still be cancelled or moved.
 var Open = []Status{StatusRequested, StatusConfirmed}
+
+// Why a date of a fixed week was not saved.
+const (
+	ClashNotOpen = "not_open"
+	ClashBooked  = "already_booked"
+)
 
 // SeriesWeeks is how many concrete dates a fixed week generates.
 const SeriesWeeks = 8

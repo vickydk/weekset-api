@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -17,6 +18,12 @@ const clientInviteTTL = 7 * 24 * time.Hour
 
 // ErrClientAccountOnly is a trainer or a manager who opens a client's link.
 var ErrClientAccountOnly = errors.New("this link is for a client account")
+
+// A link that was fine once. Only somebody who holds the link learns this.
+var (
+	ErrInviteExpired = fmt.Errorf("%w: expired", ErrInviteInvalid)
+	ErrInviteUsed    = fmt.Errorf("%w: used", ErrInviteInvalid)
+)
 
 // InviteClient makes a link for one client. Only a trainer in their own
 // workspace can. The token is returned once and stored as a hash.
@@ -56,9 +63,10 @@ func (s *Service) RevokeClientInvite(ctx context.Context, userID, inviteID strin
 
 // PreviewClientInvite is who the link connects to. It needs no account.
 func (s *Service) PreviewClientInvite(ctx context.Context, token string) (port.ClientInvite, error) {
-	invite, err := s.Workspaces.FindClientInvite(ctx, hashCode(strings.TrimSpace(token)), s.now())
+	hash := hashCode(strings.TrimSpace(token))
+	invite, err := s.Workspaces.FindClientInvite(ctx, hash, s.now())
 	if errors.Is(err, user.ErrNotFound) {
-		return port.ClientInvite{}, ErrInviteInvalid
+		return port.ClientInvite{}, s.closedInvite(ctx, hash)
 	}
 	return invite, err
 }
@@ -99,9 +107,24 @@ func (s *Service) AcceptClientInvite(ctx context.Context, userID, token string) 
 		ClientMembershipID: draft.ID, TrainerMembershipID: trainer.MembershipID,
 	}, s.now())
 	if errors.Is(err, user.ErrNotFound) {
-		return ErrInviteInvalid
+		return s.closedInvite(ctx, hashCode(strings.TrimSpace(token)))
 	}
 	return err
+}
+
+// closedInvite is why a link does not work. A revoked link counts as expired.
+func (s *Service) closedInvite(ctx context.Context, hash string) error {
+	used, err := s.Workspaces.ClientInviteUsed(ctx, hash)
+	switch {
+	case errors.Is(err, user.ErrNotFound):
+		return ErrInviteInvalid
+	case err != nil:
+		return err
+	case used:
+		return ErrInviteUsed
+	default:
+		return ErrInviteExpired
+	}
 }
 
 // workspace is not found unless the caller owns the solo center they selected.

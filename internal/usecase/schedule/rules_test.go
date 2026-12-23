@@ -132,8 +132,9 @@ func TestAFixedWeekIsOneDecision(t *testing.T) {
 	ctx := context.Background()
 	svc, store := jakartaWeek(t)
 	start := jakarta(2026, time.November, 23, 6, 0)
-	seriesID, err := svc.Repeat(ctx, "maya", start, start.Add(time.Hour), inCenter)
+	week, err := svc.Repeat(ctx, "maya", start, start.Add(time.Hour), inCenter)
 	require.NoError(t, err)
+	seriesID := week.ID
 	assert.Equal(t, []string{"series_requested"}, kinds(t, store, "alex"))
 	require.NoError(t, svc.Skip(ctx, "maya", seriesID, "2026-11-30", inCenter))
 
@@ -157,8 +158,9 @@ func TestDecliningAFixedWeekFreesTheHours(t *testing.T) {
 	ctx := context.Background()
 	svc, _ := jakartaWeek(t)
 	start := jakarta(2026, time.November, 23, 6, 0)
-	seriesID, err := svc.Repeat(ctx, "maya", start, start.Add(time.Hour), inCenter)
+	week, err := svc.Repeat(ctx, "maya", start, start.Add(time.Hour), inCenter)
 	require.NoError(t, err)
+	seriesID := week.ID
 	_, err = svc.Request(ctx, "sam", start, start.Add(time.Hour), inCenter)
 	require.ErrorIs(t, err, schedule.ErrHourBooked)
 
@@ -172,8 +174,9 @@ func TestAFinishedDateOfAFixedWeekStaysPut(t *testing.T) {
 	ctx := context.Background()
 	svc, store := jakartaWeek(t)
 	start := jakarta(2026, time.November, 23, 6, 0)
-	seriesID, err := svc.Repeat(ctx, "maya", start, start.Add(time.Hour), inCenter)
+	week, err := svc.Repeat(ctx, "maya", start, start.Add(time.Hour), inCenter)
 	require.NoError(t, err)
+	seriesID := week.ID
 	_, err = svc.DecideSeries(ctx, "alex", seriesID, "confirmed", inCenter)
 	require.NoError(t, err)
 	rows, err := store.SeriesBookings(ctx, "center", seriesID)

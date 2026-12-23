@@ -28,7 +28,8 @@ type AvailabilityException struct {
 	EndsAt          time.Time
 }
 
-// HeldHour is a requested or confirmed booking.
+// HeldHour is a requested or confirmed booking, or the new hour of a move that
+// still waits.
 type HeldHour struct {
 	StartsAt time.Time
 	EndsAt   time.Time
@@ -36,6 +37,12 @@ type HeldHour struct {
 
 // ScheduleStore keeps hours and, later, the bookings that occupy them.
 type ScheduleStore interface {
+	// Atomic runs every store call made with the inner context in one
+	// transaction. A returned error undoes all of them.
+	Atomic(ctx context.Context, work func(ctx context.Context) error) error
+	// HoldTrainer makes changes of one trainer's hours wait for each other until
+	// the transaction ends.
+	HoldTrainer(ctx context.Context, trainerID string) error
 	ReplaceRules(ctx context.Context, centerID, branchID, trainerID string, rules []AvailabilityRule) error
 	ListRules(ctx context.Context, centerID, trainerID string) ([]AvailabilityRule, error)
 	AddException(ctx context.Context, exception AvailabilityException) error
@@ -58,19 +65,49 @@ type ScheduleStore interface {
 	// Waive makes a missed session that counts stop counting, and gives the
 	// session back when one was used.
 	Waive(ctx context.Context, centerID, bookingID, actorID string) error
-	// FindPolicy returns user.ErrNotFound until the trainer saves one.
+	// FindPolicy returns user.ErrNotFound until the trainer saves one. A new
+	// booking keeps a copy, so a later change leaves it as it was.
 	FindPolicy(ctx context.Context, centerID, trainerID string) (schedule.Policy, error)
 	SavePolicy(ctx context.Context, centerID, trainerID string, policy schedule.Policy) error
 	// ChangeSeriesStatus moves every date of a series that is in from, in one
 	// transaction, and returns how many moved.
 	ChangeSeriesStatus(ctx context.Context, centerID, seriesID string, from, to schedule.Status) (int, error)
-	SaveSeries(ctx context.Context, series Series, bookings []Booking) error
+	// SaveSeries saves the dates that are free and returns the ids of the ones
+	// another hour already holds. With no free date it saves nothing and
+	// returns schedule.ErrNoFreeDates.
+	SaveSeries(ctx context.Context, series Series, bookings []Booking) (clashed []string, err error)
 	SeriesBookings(ctx context.Context, centerID, seriesID string) ([]Booking, error)
 	// SetComing keeps the first time, and needs a confirmed booking. Otherwise
 	// it returns schedule.ErrStatusChanged.
 	SetComing(ctx context.Context, centerID, bookingID string, at time.Time) error
-	// MoveBooking makes the booking requested again at the new time.
+	// MoveBooking changes the time of a session that still waits for its first
+	// answer. A confirmed session returns schedule.ErrStatusChanged.
 	MoveBooking(ctx context.Context, centerID, bookingID string, start, end time.Time) error
+	// AskMove holds a new hour for a confirmed session until expires. The old
+	// hour stays booked. A session has one move at a time, or it returns
+	// schedule.ErrMoveWaiting.
+	AskMove(ctx context.Context, centerID, bookingID string, start, end, expires time.Time) error
+	// ConfirmMove puts the session at the new hour and clears ComingAt. It
+	// returns schedule.ErrMoveClosed when no move waits any more.
+	ConfirmMove(ctx context.Context, centerID, bookingID string) error
+	// DropMove frees the new hour. The session stays where it was.
+	DropMove(ctx context.Context, centerID, bookingID string) error
+	// GiveTo hands an open session to a trainer who is free then, or returns
+	// schedule.ErrHourBooked. coverFor is the client's own trainer when this is
+	// one covered session, and empty otherwise. A new person clears ComingAt,
+	// the consent and a waiting move.
+	GiveTo(ctx context.Context, centerID, bookingID, trainerID, coverFor string) error
+	// SetConsent stores whether the cover trainer may read the goal, the limits
+	// and the last session.
+	SetConsent(ctx context.Context, centerID, bookingID string, share bool) error
+	// OpenOf is every open session after an instant that this trainer trains, or
+	// that another trainer covers for them.
+	OpenOf(ctx context.Context, centerID, trainerID string, after time.Time) ([]Booking, error)
+	// ClearHours deletes a leaving trainer's weekly hours, closed hours and open
+	// invite links.
+	ClearHours(ctx context.Context, centerID, trainerID string) error
+	GiveSeries(ctx context.Context, centerID, clientID, fromTrainerID, toTrainerID string) error
+	AddAudit(ctx context.Context, centerID string, event AuditEvent) error
 	SaveSeriesSkip(ctx context.Context, centerID, branchID, seriesID, occurrence string) error
 	AddNotification(ctx context.Context, notice Notification) error
 	ListNotifications(ctx context.Context, centerID, userID string) ([]Notification, error)
@@ -117,6 +154,24 @@ type Booking struct {
 	ByTrainer bool
 	// ComingAt is zero until the client says they will be there.
 	ComingAt time.Time
+	// Rule is the trainer's policy at the moment of booking. The store sets it.
+	Rule schedule.Policy
+	// CoverFor is the client's own trainer when another trainer takes this one
+	// session, and empty otherwise.
+	CoverFor     string
+	CoverForName string
+	// Consent is nil until the client answers whether the cover trainer may read
+	// the goal, the limits and the last session.
+	Consent *bool
+	// Move is nil unless the client waits for an answer about a new hour.
+	Move *PendingMove
+}
+
+// PendingMove is the new hour of a confirmed session, held until ExpiresAt.
+type PendingMove struct {
+	StartsAt  time.Time
+	EndsAt    time.Time
+	ExpiresAt time.Time
 }
 
 // Series is a fixed weekly pattern.
@@ -182,8 +237,11 @@ type SoloPlan struct {
 	TrainerUserID   string
 	PlanDate        string
 	Items           []SoloItem
-	// Logged is true when the client has a result for the day.
+	// Logged is true when the client has a result for the day, also after the
+	// first ticked set.
 	Logged bool
+	// Finished is true when the client ended the day.
+	Finished bool
 }
 
 // SoloSet is one planned set and whether it was done. Load is empty when the

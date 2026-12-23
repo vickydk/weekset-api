@@ -62,8 +62,9 @@ func (s *Service) SetValidUntil(ctx context.Context, userID, clientID, date stri
 	return s.Balance.SetValidUntil(ctx, scope.FitnessCenterID, clientID, date)
 }
 
-// ReportEntry tells the trainer that the client sees a mistake in one row.
-func (s *Service) ReportEntry(ctx context.Context, userID, entryID string, headers membership.Headers) error {
+// ReportEntry tells the trainer that the client sees a mistake in one row. The
+// note stays with the row and is never part of an alert.
+func (s *Service) ReportEntry(ctx context.Context, userID, entryID, note string, headers membership.Headers) error {
 	scope, err := s.scope(ctx, userID, headers)
 	if err != nil {
 		return err
@@ -75,8 +76,15 @@ func (s *Service) ReportEntry(ctx context.Context, userID, entryID string, heade
 	if scope.Role != membership.RoleClient || entry.ClientUserID != scope.UserID {
 		return user.ErrNotFound
 	}
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) > noteMax {
+		return &membership.AccessError{Code: membership.CodeValidation, Message: "check the note"}
+	}
 	trainerID, _, err := s.Schedule.AssignedTrainer(ctx, scope.FitnessCenterID, scope.UserID)
 	if err != nil {
+		return err
+	}
+	if err := s.Balance.NoteEntry(ctx, scope.FitnessCenterID, entryID, note); err != nil {
 		return err
 	}
 	return s.Schedule.AddNotification(ctx, port.Notification{

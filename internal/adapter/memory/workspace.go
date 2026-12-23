@@ -11,6 +11,7 @@ import (
 type clientInvite struct {
 	port.ClientInvite
 	closed bool
+	used   bool
 }
 
 func (s *Store) CreateWorkspace(_ context.Context, draft port.CenterDraft) error {
@@ -82,6 +83,17 @@ func (s *Store) FindClientInvite(_ context.Context, tokenHash string, now time.T
 	return port.ClientInvite{}, user.ErrNotFound
 }
 
+func (s *Store) ClientInviteUsed(_ context.Context, tokenHash string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, link := range s.links {
+		if link.TokenHash == tokenHash {
+			return link.used, nil
+		}
+	}
+	return false, user.ErrNotFound
+}
+
 func (s *Store) AcceptClientInvite(_ context.Context, inviteID string, draft port.MembershipDraft, assignment port.Assignment, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -89,7 +101,7 @@ func (s *Store) AcceptClientInvite(_ context.Context, inviteID string, draft por
 		if link.ID != inviteID || !s.open(link, now) {
 			continue
 		}
-		s.links[i].closed = true
+		s.links[i].closed, s.links[i].used = true, true
 		s.members[draft.UserID] = append(s.members[draft.UserID], port.MembershipView{
 			Role: "client", Status: "active", FitnessCenterID: draft.FitnessCenterID, CenterName: s.centerNameLocked(draft.FitnessCenterID),
 			BranchID: draft.BranchID, BranchName: s.branchNameLocked(draft.BranchID), TrainerUserID: assignment.TrainerUserID,

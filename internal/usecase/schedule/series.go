@@ -2,6 +2,7 @@ package scheduleuc
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/vickydk/weekset-api/internal/domain/membership"
@@ -10,106 +11,109 @@ import (
 	"github.com/vickydk/weekset-api/internal/port"
 )
 
-// Repeat books the same hour for eight weeks. Skip and move change one date.
-func (s *Service) Repeat(ctx context.Context, userID string, start, end time.Time, headers membership.Headers) (string, error) {
+// Clash is one date of a fixed week that was not saved, and why.
+type Clash struct {
+	StartsAt time.Time
+	EndsAt   time.Time
+	Reason   string
+}
+
+// FixedWeek is what Repeat saved and what it left out.
+type FixedWeek struct {
+	ID      string
+	Booked  []port.Booking
+	Clashes []Clash
+}
+
+// Repeat books the same hour for eight weeks. A date that is closed or already
+// booked is left out and listed. Skip and move change one date.
+func (s *Service) Repeat(ctx context.Context, userID string, start, end time.Time, headers membership.Headers) (FixedWeek, error) {
 	if !end.After(start) {
-		return "", &membership.AccessError{Code: membership.CodeValidation, Message: "check the hours"}
+		return FixedWeek{}, invalid("check the hours")
 	}
 	scope, err := s.scope(ctx, userID, headers)
 	if err != nil {
-		return "", err
+		return FixedWeek{}, err
 	}
 	if scope.Role != membership.RoleClient {
-		return "", &membership.AccessError{Code: membership.CodeForbidden, Message: "forbidden"}
+		return FixedWeek{}, &membership.AccessError{Code: membership.CodeForbidden, Message: "forbidden"}
 	}
 	trainerID, branchID, err := s.Schedule.AssignedTrainer(ctx, scope.FitnessCenterID, scope.UserID)
 	if err != nil {
-		return "", user.ErrNotFound
+		return FixedWeek{}, user.ErrNotFound
 	}
 	zone, err := s.Schedule.CenterZone(ctx, scope.FitnessCenterID)
 	if err != nil {
-		return "", err
+		return FixedWeek{}, err
 	}
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		loc = time.UTC
-	}
+	loc := schedule.Zone(zone)
 	first := start.In(loc)
-	duration := end.Sub(start)
-	dates := schedule.ExpandWeekly(first)
-	seriesID := newID()
-	bookings := make([]port.Booking, 0, len(dates))
-	for _, at := range dates {
+	out := FixedWeek{ID: newID(), Clashes: []Clash{}}
+	bookings := []port.Booking{}
+	for _, at := range schedule.ExpandWeekly(first) {
+		from, to := at.UTC(), at.Add(end.Sub(start)).UTC()
+		reason, err := s.clash(ctx, scope.FitnessCenterID, trainerID, from, to)
+		if err != nil {
+			return FixedWeek{}, err
+		}
+		if reason != "" {
+			out.Clashes = append(out.Clashes, Clash{StartsAt: from, EndsAt: to, Reason: reason})
+			continue
+		}
 		bookings = append(bookings, port.Booking{
 			ID: newID(), FitnessCenterID: scope.FitnessCenterID, BranchID: branchID,
-			TrainerUserID: trainerID, ClientUserID: scope.UserID, SeriesID: seriesID,
-			StartsAt: at.UTC(), EndsAt: at.Add(duration).UTC(), Status: string(schedule.StatusRequested),
+			TrainerUserID: trainerID, ClientUserID: scope.UserID, SeriesID: out.ID,
+			StartsAt: from, EndsAt: to, Status: string(schedule.StatusRequested),
 		})
 	}
-	series := port.Series{
-		ID: seriesID, FitnessCenterID: scope.FitnessCenterID, BranchID: branchID,
-		TrainerUserID: trainerID, ClientUserID: scope.UserID,
-		Weekday: int(first.Weekday()), LocalStart: first.Format("15:04"), LocalEnd: end.In(loc).Format("15:04"),
-		StartsOn: first.Format("2006-01-02"),
+	if len(bookings) == 0 {
+		return out, schedule.ErrNoFreeDates
 	}
-	if err := s.hoursCover(ctx, scope.FitnessCenterID, trainerID, bookings, loc); err != nil {
-		return "", err
-	}
-	if err := s.Schedule.SaveSeries(ctx, series, bookings); err != nil {
-		return "", err
-	}
-	s.tellOther(ctx, scope, bookings[0], "series_requested")
-	return seriesID, nil
+	err = s.Schedule.Atomic(ctx, func(ctx context.Context) error {
+		if err := s.stillTrains(ctx, scope, trainerID); err != nil {
+			return err
+		}
+		taken, err := s.Schedule.SaveSeries(ctx, port.Series{
+			ID: out.ID, FitnessCenterID: scope.FitnessCenterID, BranchID: branchID,
+			TrainerUserID: trainerID, ClientUserID: scope.UserID,
+			Weekday: int(first.Weekday()), LocalStart: first.Format("15:04"), LocalEnd: end.In(loc).Format("15:04"),
+			StartsOn: first.Format(time.DateOnly),
+		}, bookings)
+		if err != nil {
+			return err
+		}
+		for _, booking := range bookings {
+			if slices.Contains(taken, booking.ID) {
+				out.Clashes = append(out.Clashes, Clash{StartsAt: booking.StartsAt, EndsAt: booking.EndsAt, Reason: schedule.ClashBooked})
+				continue
+			}
+			out.Booked = append(out.Booked, booking)
+		}
+		return s.tellOther(ctx, scope, out.Booked[0], "series_requested")
+	})
+	slices.SortFunc(out.Clashes, func(a, b Clash) int { return a.StartsAt.Compare(b.StartsAt) })
+	return out, err
 }
 
-func (s *Service) hoursCover(ctx context.Context, centerID, trainerID string, bookings []port.Booking, loc *time.Location) error {
-	rules, err := s.Schedule.ListRules(ctx, centerID, trainerID)
+// clash is why an hour cannot be booked, and empty when it can.
+func (s *Service) clash(ctx context.Context, centerID, trainerID string, start, end time.Time) (string, error) {
+	held, err := s.Schedule.ListHeld(ctx, centerID, trainerID, start, end)
 	if err != nil {
-		return err
+		return "", err
 	}
-	parsed := make([]schedule.TemplateWindow, 0, len(rules))
-	for _, rule := range rules {
-		start, err := schedule.ParseClock(rule.LocalStart)
-		if err != nil {
-			continue
-		}
-		end, err := schedule.ParseClock(rule.LocalEnd)
-		if err != nil {
-			continue
-		}
-		parsed = append(parsed, schedule.TemplateWindow{Weekday: rule.Weekday, StartMin: start, EndMin: end})
+	if len(held) > 0 {
+		return schedule.ClashBooked, nil
 	}
-	from := bookings[0].StartsAt
-	to := bookings[len(bookings)-1].EndsAt
-	exceptions, err := s.Schedule.ListExceptions(ctx, centerID, trainerID, from, to)
+	open, err := s.expand(ctx, centerID, trainerID, start, end, false)
 	if err != nil {
-		return err
+		return "", err
 	}
-	held, err := s.Schedule.ListHeld(ctx, centerID, trainerID, from, to)
-	if err != nil {
-		return err
-	}
-	blocks := make([]schedule.Interval, 0, len(exceptions))
-	for _, exception := range exceptions {
-		blocks = append(blocks, schedule.Interval{Start: exception.StartsAt, End: exception.EndsAt})
-	}
-	booked := make([]schedule.Interval, 0, len(held))
-	for _, hour := range held {
-		booked = append(booked, schedule.Interval{Start: hour.StartsAt, End: hour.EndsAt, Status: schedule.StatusConfirmed})
-	}
-	open, _ := schedule.ExpandHours(parsed, blocks, booked, from, to.Add(time.Second), loc)
-	for _, booking := range bookings {
-		matched := false
-		for _, window := range open {
-			if window.Start.Equal(booking.StartsAt) && window.End.Equal(booking.EndsAt) {
-				matched = true
-			}
-		}
-		if !matched {
-			return &membership.AccessError{Code: membership.CodeValidation, Message: "check the hours"}
+	for _, window := range open.Windows {
+		if window.Start.Equal(start) && window.End.Equal(end) {
+			return "", nil
 		}
 	}
-	return nil
+	return schedule.ClashNotOpen, nil
 }
 
 // Skip cancels one date. The following week stays on the pattern.
@@ -122,10 +126,12 @@ func (s *Service) Skip(ctx context.Context, userID, seriesID, occurrence string,
 	if err != nil {
 		return err
 	}
-	if _, err := s.cancel(ctx, scope, target); err != nil {
-		return err
-	}
-	return s.Schedule.SaveSeriesSkip(ctx, scope.FitnessCenterID, target.BranchID, seriesID, occurrence)
+	return s.Schedule.Atomic(ctx, func(ctx context.Context) error {
+		if _, err := s.cancel(ctx, scope, target); err != nil {
+			return err
+		}
+		return s.Schedule.SaveSeriesSkip(ctx, scope.FitnessCenterID, target.BranchID, seriesID, occurrence)
+	})
 }
 
 // Move changes one date to another hour. The other weeks stay put.

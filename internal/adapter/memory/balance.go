@@ -98,6 +98,17 @@ func (s *Store) AddEntry(_ context.Context, entry port.LedgerEntry) error {
 	return nil
 }
 
+func (s *Store) NoteEntry(_ context.Context, centerID, entryID, note string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, row := range s.ledger {
+		if row.FitnessCenterID == centerID && row.ID == entryID {
+			s.ledger[i].ClientNote = note
+		}
+	}
+	return nil
+}
+
 func (s *Store) FindEntry(_ context.Context, centerID, entryID string) (port.LedgerEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -120,7 +131,7 @@ func (s *Store) SetValidUntil(_ context.Context, centerID, clientID, date string
 func (s *Store) finish(at int, actorID string, outcome schedule.Outcome) {
 	counts := outcome.Counts
 	s.bookings[at].Counts = &counts
-	s.bookings[at].ByTrainer = outcome.Status == schedule.StatusCancelled && actorID == s.bookings[at].TrainerUserID
+	s.bookings[at].ByTrainer = outcome.Status == schedule.StatusCancelled && actorID != s.bookings[at].ClientUserID
 	booking := s.bookings[at]
 	if counts && s.started(booking.FitnessCenterID, booking.ClientUserID) {
 		s.append(booking, actorID, string(outcome.Status), -1)

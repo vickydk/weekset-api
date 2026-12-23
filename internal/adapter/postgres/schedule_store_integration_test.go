@@ -113,10 +113,12 @@ func TestASeriesIsDecidedTogether(t *testing.T) {
 		booking.SeriesID = seriesID
 		bookings = append(bookings, booking)
 	}
-	require.NoError(t, store.SaveSeries(ctx, port.Series{
+	clashed, err := store.SaveSeries(ctx, port.Series{
 		ID: seriesID, FitnessCenterID: testCenter, BranchID: testBranch, TrainerUserID: testTrainer, ClientUserID: testClient,
 		Weekday: 1, LocalStart: "07:00", LocalEnd: "08:00", StartsOn: "2026-11-23",
-	}, bookings))
+	}, bookings)
+	require.NoError(t, err)
+	assert.Empty(t, clashed)
 	require.NoError(t, store.ChangeStatus(ctx, testCenter, bookings[1].ID, schedule.Open, schedule.StatusCancelled))
 
 	changed, err := store.ChangeSeriesStatus(ctx, testCenter, seriesID, schedule.StatusRequested, schedule.StatusConfirmed)
@@ -234,8 +236,10 @@ func TestEndingASessionUsesOneInTheSameTransaction(t *testing.T) {
 	}
 	assert.Equal(t, []string{"waived", "completed", "no_show", "opening"}, reasons)
 	assert.True(t, found.Entries[1].SessionAt.Equal(start.AddDate(0, 0, 1)))
+	require.NoError(t, store.NoteEntry(ctx, testCenter, found.Entries[0].ID, "not me"))
 	one, err := store.FindBalance(ctx, testCenter, testClient, 1)
 	require.NoError(t, err)
+	assert.Equal(t, "not me", one.Entries[0].ClientNote)
 	assert.Equal(t, 5, one.Left, "a short page still shows the whole sum")
 
 	booking, err := store.FindBooking(ctx, testCenter, missed)

@@ -37,7 +37,7 @@ func (s *Service) Policy(ctx context.Context, userID string, headers membership.
 	}
 }
 
-// SetPolicy saves the trainer's rule for sessions that end from now on.
+// SetPolicy saves the trainer's rule for sessions booked from now on.
 func (s *Service) SetPolicy(ctx context.Context, userID string, policy schedule.Policy, headers membership.Headers) error {
 	scope, err := s.trainer(ctx, userID, headers)
 	if err != nil {
@@ -55,15 +55,11 @@ func (s *Service) PreviewCancel(ctx context.Context, userID, bookingID string, h
 	if err != nil {
 		return CancelPreview{}, err
 	}
-	policy, err := s.policyOf(ctx, scope.FitnessCenterID, booking.TrainerUserID)
+	outcome, err := s.cancelOutcome(scope, booking)
 	if err != nil {
 		return CancelPreview{}, err
 	}
-	outcome, err := policy.Cancel(schedule.Status(booking.Status), scope.Role == membership.RoleTrainer, booking.StartsAt, s.now())
-	if err != nil {
-		return CancelPreview{}, err
-	}
-	return CancelPreview{Late: outcome.Status == schedule.StatusLateCancelled, Counts: outcome.Counts, Policy: policy}, nil
+	return CancelPreview{Late: outcome.Status == schedule.StatusLateCancelled, Counts: outcome.Counts, Policy: booking.Rule}, nil
 }
 
 // NoShow records that the client did not come.
@@ -72,13 +68,13 @@ func (s *Service) NoShow(ctx context.Context, userID, bookingID string, headers 
 	if err != nil {
 		return port.Booking{}, err
 	}
-	policy, err := s.policyOf(ctx, scope.FitnessCenterID, scope.UserID)
+	outcome, err := booking.Rule.NoShow(schedule.Status(booking.Status), booking.StartsAt, s.now())
 	if err != nil {
 		return port.Booking{}, err
 	}
-	outcome, err := policy.NoShow(schedule.Status(booking.Status), booking.StartsAt, s.now())
-	if err != nil {
-		return port.Booking{}, err
+	if booking.CoverFor != "" && booking.Consent == nil && booking.ComingAt.IsZero() {
+		// Nobody knows whether the client saw that another trainer takes it.
+		outcome.Counts = false
 	}
 	return s.end(ctx, scope, booking, outcome, schedule.ErrNotConfirmed)
 }
@@ -89,21 +85,29 @@ func (s *Service) Waive(ctx context.Context, userID, bookingID string, headers m
 	if err != nil {
 		return port.Booking{}, err
 	}
-	if err := s.Schedule.Waive(ctx, scope.FitnessCenterID, bookingID, scope.UserID); err != nil {
-		return port.Booking{}, refuse(err, schedule.ErrCannotWaive)
-	}
+	err = s.Schedule.Atomic(ctx, func(ctx context.Context) error {
+		if err := s.Schedule.Waive(ctx, scope.FitnessCenterID, bookingID, scope.UserID); err != nil {
+			return refuse(err, schedule.ErrCannotWaive)
+		}
+		return s.tellOther(ctx, scope, booking, "waived")
+	})
 	counts := false
 	booking.Counts = &counts
-	s.tellOther(ctx, scope, booking, "waived")
-	return booking, nil
+	return booking, err
+}
+
+// cancelOutcome is what a cancel becomes now. A client who does not want the
+// cover trainer cancels until the start without using a session.
+func (s *Service) cancelOutcome(scope membership.Scope, booking port.Booking) (schedule.Outcome, error) {
+	outcome, err := booking.Rule.Cancel(schedule.Status(booking.Status), scope.Role == membership.RoleTrainer, booking.StartsAt, s.now())
+	if err == nil && booking.CoverFor != "" {
+		return schedule.Outcome{Status: schedule.StatusCancelled}, nil
+	}
+	return outcome, err
 }
 
 func (s *Service) cancel(ctx context.Context, scope membership.Scope, booking port.Booking) (port.Booking, error) {
-	policy, err := s.policyOf(ctx, scope.FitnessCenterID, booking.TrainerUserID)
-	if err != nil {
-		return port.Booking{}, err
-	}
-	outcome, err := policy.Cancel(schedule.Status(booking.Status), scope.Role == membership.RoleTrainer, booking.StartsAt, s.now())
+	outcome, err := s.cancelOutcome(scope, booking)
 	if err != nil {
 		return port.Booking{}, err
 	}
@@ -112,13 +116,19 @@ func (s *Service) cancel(ctx context.Context, scope membership.Scope, booking po
 
 // end stores the outcome when the session is still as it was read.
 func (s *Service) end(ctx context.Context, scope membership.Scope, booking port.Booking, outcome schedule.Outcome, refused error) (port.Booking, error) {
-	err := s.Schedule.SaveOutcome(ctx, scope.FitnessCenterID, booking.ID, scope.UserID, schedule.Status(booking.Status), outcome)
+	err := s.Schedule.Atomic(ctx, func(ctx context.Context) error {
+		err := s.Schedule.SaveOutcome(ctx, scope.FitnessCenterID, booking.ID, scope.UserID, schedule.Status(booking.Status), outcome)
+		if err != nil {
+			return refuse(err, refused)
+		}
+		return s.tellOther(ctx, scope, booking, string(outcome.Status))
+	})
 	if err != nil {
-		return port.Booking{}, refuse(err, refused)
+		return port.Booking{}, err
 	}
 	booking.Status = string(outcome.Status)
 	booking.Counts = &outcome.Counts
-	s.tellOther(ctx, scope, booking, booking.Status)
+	booking.Move = nil
 	return booking, nil
 }
 

@@ -12,7 +12,7 @@ import (
 )
 
 func (s *Store) CreateCenter(ctx context.Context, draft port.CenterDraft) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -44,7 +44,7 @@ func (s *Store) CreateCenter(ctx context.Context, draft port.CenterDraft) error 
 }
 
 func (s *Store) AddBranch(ctx context.Context, centerID, branchID, name string) (port.Branch, error) {
-	_, err := s.pool.Exec(ctx, `INSERT INTO branches (id, fitness_center_id, name) VALUES ($1, $2, $3)`, branchID, centerID, name)
+	_, err := s.db(ctx).Exec(ctx, `INSERT INTO branches (id, fitness_center_id, name) VALUES ($1, $2, $3)`, branchID, centerID, name)
 	if err != nil {
 		return port.Branch{}, err
 	}
@@ -52,7 +52,7 @@ func (s *Store) AddBranch(ctx context.Context, centerID, branchID, name string) 
 }
 
 func (s *Store) ListBranches(ctx context.Context, centerID string) ([]port.Branch, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, fitness_center_id, name FROM branches WHERE fitness_center_id = $1 ORDER BY name`, centerID)
+	rows, err := s.db(ctx).Query(ctx, `SELECT id, fitness_center_id, name FROM branches WHERE fitness_center_id = $1 ORDER BY name`, centerID)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func (s *Store) ListBranches(ctx context.Context, centerID string) ([]port.Branc
 }
 
 func (s *Store) RenameBranch(ctx context.Context, centerID, branchID, name string) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE branches SET name = $3, updated_at = now() WHERE id = $1 AND fitness_center_id = $2`, branchID, centerID, name)
+	tag, err := s.db(ctx).Exec(ctx, `UPDATE branches SET name = $3, updated_at = now() WHERE id = $1 AND fitness_center_id = $2`, branchID, centerID, name)
 	if err != nil {
 		return err
 	}
@@ -80,7 +80,7 @@ func (s *Store) RenameBranch(ctx context.Context, centerID, branchID, name strin
 }
 
 func (s *Store) RenameCenter(ctx context.Context, centerID, name, timezone string) error {
-	_, err := s.pool.Exec(ctx, `
+	_, err := s.db(ctx).Exec(ctx, `
 		UPDATE fitness_centers
 		SET name = CASE WHEN $2 = '' THEN name ELSE $2 END,
 		    timezone = CASE WHEN $3 = '' THEN timezone ELSE $3 END,
@@ -90,14 +90,14 @@ func (s *Store) RenameCenter(ctx context.Context, centerID, name, timezone strin
 }
 
 func (s *Store) SaveInvite(ctx context.Context, invite port.Invite) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO invites (id, fitness_center_id, email, role, branch_ids, code_hash, expires_at)
+	_, err := s.db(ctx).Exec(ctx, `INSERT INTO invites (id, fitness_center_id, email, role, branch_ids, code_hash, expires_at)
 		VALUES ($1, $2, $3, $4, $5::uuid[], $6, $7)`,
 		invite.ID, invite.FitnessCenterID, invite.Email, invite.Role, uuidArray(invite.BranchIDs), invite.CodeHash, invite.ExpiresAt)
 	return err
 }
 
 func (s *Store) ReplaceManagerBranches(ctx context.Context, centerID, userID string, branchIDs []string) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ func (s *Store) ReplaceManagerBranches(ctx context.Context, centerID, userID str
 
 func (s *Store) BranchBelongs(ctx context.Context, centerID, branchID string) (bool, error) {
 	var found bool
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM branches WHERE id = $1 AND fitness_center_id = $2)`, branchID, centerID).Scan(&found)
+	err := s.db(ctx).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM branches WHERE id = $1 AND fitness_center_id = $2)`, branchID, centerID).Scan(&found)
 	return found, err
 }
 

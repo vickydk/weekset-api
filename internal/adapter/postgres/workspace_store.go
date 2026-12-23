@@ -12,7 +12,7 @@ import (
 )
 
 func (s *Store) CreateWorkspace(ctx context.Context, draft port.CenterDraft) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -45,14 +45,14 @@ func (s *Store) CreateWorkspace(ctx context.Context, draft port.CenterDraft) err
 
 func (s *Store) OwnsWorkspace(ctx context.Context, centerID, userID string) (bool, error) {
 	var owns bool
-	err := s.pool.QueryRow(ctx, `
+	err := s.db(ctx).QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM fitness_centers
 		               WHERE id = $1 AND kind = 'solo_trainer' AND owner_user_id = $2)`, centerID, userID).Scan(&owns)
 	return owns, err
 }
 
 func (s *Store) SaveClientInvite(ctx context.Context, invite port.ClientInvite) error {
-	_, err := s.pool.Exec(ctx, `
+	_, err := s.db(ctx).Exec(ctx, `
 		INSERT INTO client_invites (id, fitness_center_id, branch_id, trainer_user_id, client_name, token_hash, expires_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 		invite.ID, invite.FitnessCenterID, invite.BranchID, invite.TrainerUserID, invite.ClientName, invite.TokenHash, invite.ExpiresAt)
@@ -78,7 +78,7 @@ func scanClientInvite(row pgx.Row) (port.ClientInvite, error) {
 }
 
 func (s *Store) OpenClientInvites(ctx context.Context, centerID, trainerID string, now time.Time) ([]port.ClientInvite, error) {
-	rows, err := s.pool.Query(ctx, openInvites+` AND i.fitness_center_id = $2 AND i.trainer_user_id = $3 ORDER BY i.created_at`,
+	rows, err := s.db(ctx).Query(ctx, openInvites+` AND i.fitness_center_id = $2 AND i.trainer_user_id = $3 ORDER BY i.created_at`,
 		now, centerID, trainerID)
 	if err != nil {
 		return nil, err
@@ -96,7 +96,7 @@ func (s *Store) OpenClientInvites(ctx context.Context, centerID, trainerID strin
 }
 
 func (s *Store) RevokeClientInvite(ctx context.Context, centerID, trainerID, inviteID string) error {
-	tag, err := s.pool.Exec(ctx, `
+	tag, err := s.db(ctx).Exec(ctx, `
 		UPDATE client_invites SET revoked_at = now()
 		WHERE id::text = $1 AND fitness_center_id = $2 AND trainer_user_id = $3 AND accepted_at IS NULL AND revoked_at IS NULL`,
 		inviteID, centerID, trainerID)
@@ -107,15 +107,24 @@ func (s *Store) RevokeClientInvite(ctx context.Context, centerID, trainerID, inv
 }
 
 func (s *Store) FindClientInvite(ctx context.Context, tokenHash string, now time.Time) (port.ClientInvite, error) {
-	invite, err := scanClientInvite(s.pool.QueryRow(ctx, openInvites+` AND i.token_hash = $2`, now, tokenHash))
+	invite, err := scanClientInvite(s.db(ctx).QueryRow(ctx, openInvites+` AND i.token_hash = $2`, now, tokenHash))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return port.ClientInvite{}, user.ErrNotFound
 	}
 	return invite, err
 }
 
+func (s *Store) ClientInviteUsed(ctx context.Context, tokenHash string) (bool, error) {
+	var used bool
+	err := s.db(ctx).QueryRow(ctx, `SELECT accepted_at IS NOT NULL FROM client_invites WHERE token_hash = $1`, tokenHash).Scan(&used)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, user.ErrNotFound
+	}
+	return used, err
+}
+
 func (s *Store) AcceptClientInvite(ctx context.Context, inviteID string, draft port.MembershipDraft, assignment port.Assignment, now time.Time) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return err
 	}

@@ -17,7 +17,7 @@ func (s *Store) FindInvite(ctx context.Context, codeHash string) (port.Invite, e
 	var invite port.Invite
 	var expires time.Time
 	var accepted *time.Time
-	err := s.pool.QueryRow(ctx, `
+	err := s.db(ctx).QueryRow(ctx, `
 		SELECT id::text, fitness_center_id::text, email, role, branch_ids::text[], code_hash,
 		       expires_at, accepted_at
 		FROM invites WHERE code_hash = $1`, codeHash).
@@ -34,7 +34,7 @@ func (s *Store) FindInvite(ctx context.Context, codeHash string) (port.Invite, e
 }
 
 func (s *Store) AcceptInvite(ctx context.Context, inviteID string, draft port.MembershipDraft) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -72,7 +72,7 @@ func (s *Store) AcceptInvite(ctx context.Context, inviteID string, draft port.Me
 }
 
 func (s *Store) ListPeople(ctx context.Context, centerID, branchID string, includeManagers bool) ([]port.Person, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db(ctx).Query(ctx, `
 		SELECT u.id::text, u.display_name, u.email, m.role, m.status,
 		       COALESCE(m.branch_id::text, ''), COALESCE(b.name, ''),
 		       COALESCE(tu.display_name, '')
@@ -104,7 +104,7 @@ func (s *Store) ListPeople(ctx context.Context, centerID, branchID string, inclu
 	if !includeManagers {
 		return out, nil
 	}
-	managers, err := s.pool.Query(ctx, `
+	managers, err := s.db(ctx).Query(ctx, `
 		SELECT u.id::text, u.display_name, u.email, m.status, b.id::text, b.name
 		FROM memberships m
 		JOIN users u ON u.id = m.user_id
@@ -129,7 +129,7 @@ func (s *Store) ListPeople(ctx context.Context, centerID, branchID string, inclu
 }
 
 func (s *Store) ListOpenInvites(ctx context.Context, centerID string) ([]port.Invite, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db(ctx).Query(ctx, `
 		SELECT id::text, fitness_center_id::text, email, role, branch_ids::text[], code_hash, expires_at
 		FROM invites
 		WHERE fitness_center_id = $1 AND accepted_at IS NULL
@@ -153,7 +153,7 @@ func (s *Store) ListOpenInvites(ctx context.Context, centerID string) ([]port.In
 
 func (s *Store) FindMember(ctx context.Context, centerID, userID string) (port.Member, error) {
 	var member port.Member
-	err := s.pool.QueryRow(ctx, `
+	err := s.db(ctx).QueryRow(ctx, `
 		SELECT m.id::text, m.user_id::text, m.role, m.status, COALESCE(m.branch_id::text, ''), u.display_name, u.email
 		FROM memberships m
 		JOIN users u ON u.id = m.user_id
@@ -166,7 +166,7 @@ func (s *Store) FindMember(ctx context.Context, centerID, userID string) (port.M
 }
 
 func (s *Store) SetMembershipStatus(ctx context.Context, centerID, userID, status string) error {
-	tag, err := s.pool.Exec(ctx, `
+	tag, err := s.db(ctx).Exec(ctx, `
 		UPDATE memberships SET status = $3, updated_at = now()
 		WHERE fitness_center_id = $1 AND user_id = $2`, centerID, userID, status)
 	if err != nil {
@@ -179,7 +179,7 @@ func (s *Store) SetMembershipStatus(ctx context.Context, centerID, userID, statu
 }
 
 func (s *Store) DeleteMembership(ctx context.Context, centerID, userID string) error {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM memberships WHERE fitness_center_id = $1 AND user_id = $2`, centerID, userID)
+	tag, err := s.db(ctx).Exec(ctx, `DELETE FROM memberships WHERE fitness_center_id = $1 AND user_id = $2`, centerID, userID)
 	if err != nil {
 		return err
 	}
@@ -190,7 +190,7 @@ func (s *Store) DeleteMembership(ctx context.Context, centerID, userID string) e
 }
 
 func (s *Store) AssignTrainer(ctx context.Context, draft port.Assignment) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db(ctx).Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -211,7 +211,7 @@ func (s *Store) AssignTrainer(ctx context.Context, draft port.Assignment) error 
 
 func (s *Store) CountTrainerRules(ctx context.Context, centerID, trainerUserID string) (int, error) {
 	var count int
-	err := s.pool.QueryRow(ctx, `
+	err := s.db(ctx).QueryRow(ctx, `
 		SELECT count(*) FROM availability_rules
 		WHERE fitness_center_id = $1 AND trainer_user_id = $2`, centerID, trainerUserID).Scan(&count)
 	return count, err

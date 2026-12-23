@@ -74,24 +74,6 @@ func TestOneLinkConnectsOneClient(t *testing.T) {
 	assert.Len(t, clients, 1)
 }
 
-func TestAMovedBookingIsRequestedAgain(t *testing.T) {
-	store := weekStore(t)
-	ctx := context.Background()
-	id := newTestID()
-	start := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, store.InsertBooking(ctx, hour(id, start, "confirmed")))
-	require.NoError(t, store.SetComing(ctx, testCenter, id, start.Add(-2*time.Hour)))
-	require.NoError(t, store.SetComing(ctx, testCenter, id, start.Add(-time.Hour)))
-	got, err := store.FindBooking(ctx, testCenter, id)
-	require.NoError(t, err)
-	assert.True(t, got.ComingAt.Equal(start.Add(-2*time.Hour)))
-	require.NoError(t, store.MoveBooking(ctx, testCenter, id, start.AddDate(0, 0, 1), start.AddDate(0, 0, 1).Add(time.Hour)))
-	got, err = store.FindBooking(ctx, testCenter, id)
-	require.NoError(t, err)
-	assert.Equal(t, "requested", got.Status)
-	assert.True(t, got.ComingAt.IsZero())
-}
-
 func TestABookingKeepsWhoCancelledIt(t *testing.T) {
 	store := weekStore(t)
 	ctx := context.Background()

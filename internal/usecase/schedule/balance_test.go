@@ -2,6 +2,7 @@ package scheduleuc
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,8 +107,12 @@ func TestTheBalanceIsBetweenTheClientAndTheTrainer(t *testing.T) {
 		assert.ErrorIs(t, svc.SetValidUntil(ctx, caller, "maya", "", manager), user.ErrNotFound)
 	}
 
-	assert.ErrorIs(t, svc.ReportEntry(ctx, "sam", found.Entries[0].ID, inCenter), user.ErrNotFound)
-	require.NoError(t, svc.ReportEntry(ctx, "maya", found.Entries[0].ID, inCenter))
+	assert.ErrorIs(t, svc.ReportEntry(ctx, "sam", found.Entries[0].ID, "", inCenter), user.ErrNotFound)
+	require.Error(t, svc.ReportEntry(ctx, "maya", found.Entries[0].ID, strings.Repeat("x", 201), inCenter))
+	require.NoError(t, svc.ReportEntry(ctx, "maya", found.Entries[0].ID, " I did not train ", inCenter))
+	read, err := svc.ClientBalance(ctx, "alex", "maya", inCenter)
+	require.NoError(t, err)
+	assert.Equal(t, "I did not train", read.Entries[0].ClientNote)
 	notices, err := store.ListNotifications(ctx, "center", "alex")
 	require.NoError(t, err)
 	require.Len(t, notices, 1)

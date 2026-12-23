@@ -202,7 +202,7 @@ func newPeople() (*Service, *centeruc.Service, *memory.Store, *time.Time) {
 		Now:    func() time.Time { return clock },
 	}
 	centers := &centeruc.Service{Centers: store, Users: store, Auth: authSvc, Hasher: hasher, Now: func() time.Time { return clock }}
-	svc := &Service{Centers: store, Users: store, Now: func() time.Time { return clock }}
+	svc := &Service{Centers: store, Users: store, Schedule: store, Now: func() time.Time { return clock }}
 	return svc, centers, store, &clock
 }
 

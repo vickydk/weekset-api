@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vickydk/weekset-api/internal/domain/push"
 	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/user"
 	"github.com/vickydk/weekset-api/internal/port"
@@ -27,7 +28,11 @@ type Store struct {
 	zones        map[string]string
 	rules        []port.AvailabilityRule
 	exceptions   []port.AvailabilityException
-	held         []heldHour
+	clock        func() time.Time
+	devices      []port.Device
+	queue        []port.PushDelivery
+	pushSettings map[string]push.Settings
+	deletions    []string
 	bookings     []port.Booking
 	series       []port.Series
 	skips        []string
@@ -95,6 +100,19 @@ func (s *Store) FindByID(_ context.Context, id string) (user.User, error) {
 		return user.User{}, user.ErrNotFound
 	}
 	return account, nil
+}
+
+// Rename changes the name other people see.
+func (s *Store) Rename(_ context.Context, id, displayName string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	account, ok := s.users[id]
+	if !ok {
+		return user.ErrNotFound
+	}
+	account.DisplayName = displayName
+	s.users[id] = account
+	return nil
 }
 
 func (s *Store) UpdatePassword(_ context.Context, id, passwordHash string) error {

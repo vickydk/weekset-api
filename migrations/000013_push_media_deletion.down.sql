@@ -1,0 +1,13 @@
+DROP TABLE account_deletion_requests;
+ALTER TABLE exercises DROP CONSTRAINT exercises_cue_languages;
+ALTER TABLE exercises DROP COLUMN cue_id;
+ALTER TABLE exercises DROP COLUMN cue_en;
+ALTER TABLE exercises DROP COLUMN poster_url;
+ALTER TABLE exercises DROP COLUMN loop_url;
+DROP TRIGGER notifications_queue_push ON notifications;
+DROP FUNCTION queue_push();
+DROP TABLE push_deliveries;
+DROP TABLE notification_settings;
+DROP TABLE device_tokens;
+UPDATE notifications SET kind = kind || ':' || COALESCE(booking_id::text, '');
+ALTER TABLE notifications DROP COLUMN booking_id;
