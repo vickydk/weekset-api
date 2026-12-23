@@ -92,11 +92,13 @@ type Session struct {
 	Counts      *bool
 	Cover       bool
 	// MovesTo is the hour a client asked for, or zero.
-	MovesTo time.Time
+	MovesTo  time.Time
+	branchID string
 }
 
 // BranchLoad is one branch on the fitness-center dashboard.
 type BranchLoad struct {
+	ID               string
 	Name             string
 	SessionsToday    int
 	RequestsWaiting  int
@@ -231,7 +233,7 @@ func (s *Service) center(ctx context.Context, scope membership.Scope, centerName
 	loads := make([]BranchLoad, 0, len(branches))
 	needsManager := ""
 	for _, branch := range branches {
-		load := BranchLoad{Name: branch.Name}
+		load := BranchLoad{ID: branch.ID, Name: branch.Name}
 		hasManager := false
 		for _, person := range people {
 			if person.BranchID != branch.ID && person.BranchName != branch.Name {
@@ -260,7 +262,52 @@ func (s *Service) center(ctx context.Context, scope membership.Scope, centerName
 		card.EmptyTitle = "Invite a manager for " + needsManager + "."
 		card.EmptyMessage, card.EmptyCode = card.EmptyTitle, "branch_without_manager"
 	}
-	return s.withToday(ctx, scope, card)
+	card, err = s.withToday(ctx, scope, card)
+	if err != nil || s.Schedule == nil {
+		return card, err
+	}
+	return s.countBranches(ctx, scope, card)
+}
+
+// countBranches says how busy each branch is. A cancelled or declined hour is
+// not a session, and a request can be for any day ahead.
+func (s *Service) countBranches(ctx context.Context, scope membership.Scope, card Card) (Card, error) {
+	at := map[string]int{}
+	for i, branch := range card.Branches {
+		at[branch.ID] = i
+	}
+	for i, row := range card.Sessions {
+		branch, ok := at[row.branchID]
+		if !ok {
+			continue
+		}
+		card.Sessions[i].BranchName = card.Branches[branch].Name
+		switch schedule.Status(row.Status) {
+		case schedule.StatusConfirmed, schedule.StatusCompleted, schedule.StatusNoShow:
+			card.Branches[branch].SessionsToday++
+		}
+	}
+	now := s.now()
+	ahead, err := s.Schedule.ListBookings(ctx, scope.FitnessCenterID, "", "", now, now.AddDate(1, 0, 0))
+	if err != nil {
+		return Card{}, err
+	}
+	series := map[string]bool{}
+	for _, row := range ahead {
+		branch, ok := at[row.BranchID]
+		if !ok || (row.Move == nil && row.Status != string(schedule.StatusRequested)) {
+			continue
+		}
+		// A fixed week is one request, the same as on the trainer's Today.
+		if row.Move == nil && row.SeriesID != "" {
+			if series[row.SeriesID] {
+				continue
+			}
+			series[row.SeriesID] = true
+		}
+		card.Branches[branch].RequestsWaiting++
+	}
+	return card, nil
 }
 
 func (s *Service) withToday(ctx context.Context, scope membership.Scope, card Card) (Card, error) {
@@ -299,7 +346,7 @@ func (s *Service) withToday(ctx context.Context, scope membership.Scope, card Ca
 			movesTo = row.Move.StartsAt
 		}
 		sessions = append(sessions, Session{
-			Cover: row.CoverFor != "", MovesTo: movesTo,
+			Cover: row.CoverFor != "", MovesTo: movesTo, branchID: row.BranchID,
 			ID: row.ID, Time: row.StartsAt.In(loc).Format("15:04"), StartsAt: row.StartsAt,
 			ClientName: row.ClientName, TrainerName: row.TrainerName,
 			BranchName: card.BranchName, Status: row.Status, HasLog: row.HasLog, Coming: !row.ComingAt.IsZero(), ByTrainer: row.ByTrainer, Counts: row.Counts,
