@@ -11,6 +11,7 @@ import (
 
 	"github.com/vickydk/weekset-api/internal/adapter/memory"
 	"github.com/vickydk/weekset-api/internal/domain/membership"
+	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/user"
 	"github.com/vickydk/weekset-api/internal/platform/password"
 	"github.com/vickydk/weekset-api/internal/platform/token"
@@ -82,6 +83,48 @@ func TestHomeShowsASoloDayOnlyWhenOneExists(t *testing.T) {
 	rows, err := store.ListBookings(context.Background(), "center", "maya", "", time.Time{}, time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
 	assert.Empty(t, rows)
+}
+
+func TestHomeUsesTheClockAndTheDayAtTheCenter(t *testing.T) {
+	ctx := context.Background()
+	store := memory.NewStore()
+	jakarta := schedule.Zone("Asia/Jakarta")
+	require.NoError(t, store.Create(ctx, user.User{ID: "maya", Email: "maya@weekset.test", DisplayName: "Maya", AccountType: user.AccountClient}))
+	require.NoError(t, store.CreateCenter(ctx, port.CenterDraft{CenterID: "center", BranchID: "branch", Timezone: "Asia/Jakarta"}))
+	store.PutMemberships("maya", []port.MembershipView{{
+		Role: "client", Status: "active", FitnessCenterID: "center", BranchID: "branch", CenterName: "Harbor",
+	}})
+	for id, start := range map[string]time.Time{
+		"yesterday": time.Date(2026, 11, 23, 7, 0, 0, 0, jakarta),
+		"today":     time.Date(2026, 11, 24, 7, 0, 0, 0, jakarta),
+		"late":      time.Date(2026, 11, 24, 20, 0, 0, 0, jakarta),
+		"tomorrow":  time.Date(2026, 11, 25, 6, 0, 0, 0, jakarta),
+	} {
+		require.NoError(t, store.InsertBooking(ctx, port.Booking{
+			ID: id, FitnessCenterID: "center", BranchID: "branch", TrainerUserID: "pt", ClientUserID: "maya",
+			StartsAt: start.UTC(), EndsAt: start.Add(time.Hour).UTC(), Status: "confirmed",
+		}))
+	}
+	for date, slug := range map[string]string{"2026-11-23": "lunge", "2026-11-24": "squat"} {
+		require.NoError(t, store.SaveSolo(ctx, port.SoloPlan{
+			ID: date, FitnessCenterID: "center", BranchID: "branch", ClientUserID: "maya", TrainerUserID: "pt",
+			PlanDate: date, Items: []port.SoloItem{{Slug: slug, Sets: 3, Reps: 8}},
+		}))
+	}
+	// 06:30 on the 24th in Jakarta is still the 23rd in UTC.
+	svc := &Service{Centers: store, Users: store, Schedule: store, Now: func() time.Time {
+		return time.Date(2026, 11, 24, 6, 30, 0, 0, jakarta).UTC()
+	}}
+
+	card, err := svc.Home(ctx, "maya", membership.Headers{CenterID: "center"})
+	require.NoError(t, err)
+	clocks := map[string]string{}
+	for _, session := range card.Sessions {
+		clocks[session.ID] = session.Time
+	}
+	assert.Equal(t, map[string]string{"today": "07:00", "late": "20:00"}, clocks)
+	require.NotNil(t, card.Solo)
+	assert.Equal(t, "squat", card.Solo.First)
 }
 
 func newHome() (*Service, *centeruc.Service) {

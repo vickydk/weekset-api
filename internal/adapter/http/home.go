@@ -2,6 +2,7 @@ package httpadapter
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/labstack/echo/v4"
 
@@ -55,7 +56,7 @@ func timetableJSON(rows []homeuc.Session) []map[string]string {
 	out := make([]map[string]string, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, map[string]string{
-			"id": row.ID, "time": row.Time, "client_name": row.ClientName, "trainer_name": row.TrainerName,
+			"id": row.ID, "time": row.Time, "starts_at": row.StartsAt.UTC().Format(time.RFC3339), "client_name": row.ClientName, "trainer_name": row.TrainerName,
 			"branch_name": row.BranchName, "status": row.Status,
 		})
 	}

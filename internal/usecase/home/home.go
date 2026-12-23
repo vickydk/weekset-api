@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/vickydk/weekset-api/internal/domain/membership"
+	"github.com/vickydk/weekset-api/internal/domain/schedule"
 	"github.com/vickydk/weekset-api/internal/domain/user"
 	"github.com/vickydk/weekset-api/internal/port"
 )
@@ -14,6 +15,7 @@ type Service struct {
 	Centers  port.CenterStore
 	Users    port.UserRepository
 	Schedule port.ScheduleStore
+	Now      func() time.Time
 }
 
 // Card is one dashboard. Workout fields are never set.
@@ -43,10 +45,12 @@ type SoloDay struct {
 	First string
 }
 
-// Session is a timetable row. It has no note, sets, reps, or load.
+// Session is a timetable row. Time is the clock at the center. It has no note,
+// sets, reps, or load.
 type Session struct {
 	ID          string
 	Time        string
+	StartsAt    time.Time
 	ClientName  string
 	TrainerName string
 	BranchName  string
@@ -214,9 +218,14 @@ func (s *Service) withToday(ctx context.Context, scope membership.Scope, card Ca
 	if s.Schedule == nil {
 		return card, nil
 	}
-	now := time.Now().UTC()
-	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	rows, err := s.Schedule.ListBookings(ctx, scope.FitnessCenterID, "", "", from, from.AddDate(0, 0, 1))
+	zone, err := s.Schedule.CenterZone(ctx, scope.FitnessCenterID)
+	if err != nil {
+		return Card{}, err
+	}
+	loc := schedule.Zone(zone)
+	now := s.now()
+	from, to := schedule.DayBounds(now, loc)
+	rows, err := s.Schedule.ListBookings(ctx, scope.FitnessCenterID, "", "", from, to)
 	if err != nil {
 		return Card{}, err
 	}
@@ -237,20 +246,27 @@ func (s *Service) withToday(ctx context.Context, scope membership.Scope, card Ca
 			}
 		}
 		sessions = append(sessions, Session{
-			ID: row.ID, Time: row.StartsAt.UTC().Format("15:04"),
+			ID: row.ID, Time: row.StartsAt.In(loc).Format("15:04"), StartsAt: row.StartsAt,
 			ClientName: row.ClientName, TrainerName: row.TrainerName,
 			BranchName: card.BranchName, Status: row.Status,
 		})
 	}
 	card.Sessions = sessions
-	if s.Schedule != nil && scope.Role == membership.RoleClient {
-		today := time.Now().UTC().Format("2006-01-02")
+	if scope.Role == membership.RoleClient {
+		today := schedule.LocalDay(now, loc)
 		plan, err := s.Schedule.FindSolo(ctx, scope.FitnessCenterID, scope.UserID, today)
 		if err == nil && len(plan.Items) > 0 {
 			card.Solo = &SoloDay{Count: len(plan.Items), First: plan.Items[0].Slug}
 		}
 	}
 	return card, nil
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now().UTC()
 }
 
 func actorFrom(userID string, rows []port.MembershipView) (membership.Actor, error) {

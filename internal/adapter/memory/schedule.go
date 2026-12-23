@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"github.com/vickydk/weekset-api/internal/domain/schedule"
@@ -178,6 +179,24 @@ func (s *Store) ListBookings(_ context.Context, centerID, clientID, trainerID st
 			booking.TrainerName = account.DisplayName
 		}
 		out = append(out, booking)
+	}
+	return out, nil
+}
+
+func (s *Store) ListCompleted(ctx context.Context, centerID, clientID, trainerID string, before time.Time, limit int) ([]port.Booking, error) {
+	rows, err := s.ListBookings(ctx, centerID, clientID, trainerID, time.Time{}, before)
+	if err != nil {
+		return nil, err
+	}
+	out := []port.Booking{}
+	for _, row := range rows {
+		if row.Status == string(schedule.StatusCompleted) {
+			out = append(out, row)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].StartsAt.After(out[j].StartsAt) })
+	if len(out) > limit {
+		out = out[:limit]
 	}
 	return out, nil
 }

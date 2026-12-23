@@ -45,6 +45,7 @@ type ScheduleStore interface {
 	InsertBooking(ctx context.Context, booking Booking) error
 	ListBookings(ctx context.Context, centerID, clientID, trainerID string, from, to time.Time) ([]Booking, error)
 	FindBooking(ctx context.Context, centerID, bookingID string) (Booking, error)
+	ListCompleted(ctx context.Context, centerID, clientID, trainerID string, before time.Time, limit int) ([]Booking, error)
 	SetBookingStatus(ctx context.Context, centerID, bookingID, status string) error
 	SaveSeries(ctx context.Context, series Series, bookings []Booking) error
 	SeriesBookings(ctx context.Context, centerID, seriesID string) ([]Booking, error)

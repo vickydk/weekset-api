@@ -176,6 +176,32 @@ func (s *Store) ListBookings(ctx context.Context, centerID, clientID, trainerID 
 		return nil, err
 	}
 	defer rows.Close()
+	return scanBookings(rows)
+}
+
+func (s *Store) ListCompleted(ctx context.Context, centerID, clientID, trainerID string, before time.Time, limit int) ([]port.Booking, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT b.id::text, b.fitness_center_id::text, b.branch_id::text,
+		       b.trainer_user_id::text, b.client_user_id::text,
+		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
+		       b.starts_at, b.ends_at, b.status
+		FROM bookings b
+		JOIN users trainer ON trainer.id = b.trainer_user_id
+		JOIN users client ON client.id = b.client_user_id
+		WHERE b.fitness_center_id = $1
+		  AND b.client_user_id = $2::uuid
+		  AND ($3 = '' OR b.trainer_user_id = $3::uuid)
+		  AND b.status = 'completed' AND b.starts_at < $4
+		ORDER BY b.starts_at DESC
+		LIMIT $5`, centerID, clientID, trainerID, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanBookings(rows)
+}
+
+func scanBookings(rows pgx.Rows) ([]port.Booking, error) {
 	out := []port.Booking{}
 	for rows.Next() {
 		var booking port.Booking
@@ -192,14 +218,14 @@ func (s *Store) FindBooking(ctx context.Context, centerID, bookingID string) (po
 	err := s.pool.QueryRow(ctx, `
 		SELECT b.id::text, b.fitness_center_id::text, b.branch_id::text,
 		       b.trainer_user_id::text, b.client_user_id::text,
-		       trainer.display_name, client.display_name,
+		       trainer.display_name, client.display_name, COALESCE(b.series_id::text, ''),
 		       b.starts_at, b.ends_at, b.status
 		FROM bookings b
 		JOIN users trainer ON trainer.id = b.trainer_user_id
 		JOIN users client ON client.id = b.client_user_id
 		WHERE b.fitness_center_id = $1 AND b.id = $2`, centerID, bookingID).Scan(
 		&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID,
-		&booking.TrainerName, &booking.ClientName, &booking.StartsAt, &booking.EndsAt, &booking.Status)
+		&booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return port.Booking{}, user.ErrNotFound
 	}
@@ -261,15 +287,7 @@ func (s *Store) SeriesBookings(ctx context.Context, centerID, seriesID string) (
 		return nil, err
 	}
 	defer rows.Close()
-	out := []port.Booking{}
-	for rows.Next() {
-		var booking port.Booking
-		if err := rows.Scan(&booking.ID, &booking.FitnessCenterID, &booking.BranchID, &booking.TrainerUserID, &booking.ClientUserID, &booking.TrainerName, &booking.ClientName, &booking.SeriesID, &booking.StartsAt, &booking.EndsAt, &booking.Status); err != nil {
-			return nil, err
-		}
-		out = append(out, booking)
-	}
-	return out, rows.Err()
+	return scanBookings(rows)
 }
 
 func (s *Store) MoveBooking(ctx context.Context, centerID, bookingID string, start, end time.Time) error {

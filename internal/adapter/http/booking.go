@@ -2,6 +2,7 @@ package httpadapter
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/go-ozzo/ozzo-validation/v4"
@@ -29,6 +30,7 @@ func MountBookings(e *echo.Echo, svc *scheduleuc.Service, authSvc *authuc.Servic
 	authed.POST("/:id/decline", h.decide(string(schedule.StatusDeclined)))
 	authed.POST("/:id/cancel", h.decide(string(schedule.StatusCancelled)))
 	e.GET("/v1/timetable", h.timetable, h.auth.requireUser)
+	e.GET("/v1/history", h.history, h.auth.requireUser)
 	series := e.Group("/v1/booking-series", h.auth.requireUser)
 	series.POST("", h.repeat)
 	series.POST("/:id/skip", h.skip)
@@ -118,6 +120,40 @@ func (h bookingHandler) timetable(c echo.Context) error {
 		out = append(out, item)
 	}
 	return c.JSON(http.StatusOK, map[string]any{"sessions": out})
+}
+
+func (h bookingHandler) history(c echo.Context) error {
+	before := time.Now().UTC()
+	if raw := c.QueryParam("before"); raw != "" {
+		parsed, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			apierror.Write(c.Response(), http.StatusBadRequest, "validation_error", "check the date")
+			return nil
+		}
+		before = parsed
+	}
+	limit := 0
+	if raw := c.QueryParam("limit"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 {
+			apierror.Write(c.Response(), http.StatusBadRequest, "validation_error", "check the limit")
+			return nil
+		}
+		limit = parsed
+	}
+	page, err := h.svc.History(c.Request().Context(), userID(c), c.QueryParam("client_id"), before, limit, requestHeaders(c))
+	if err != nil {
+		return writeScheduleError(c, err)
+	}
+	out := make([]map[string]string, 0, len(page.Bookings))
+	for _, row := range page.Bookings {
+		out = append(out, bookingJSON(row))
+	}
+	next := ""
+	if !page.NextBefore.IsZero() {
+		next = page.NextBefore.UTC().Format(time.RFC3339Nano)
+	}
+	return c.JSON(http.StatusOK, map[string]any{"bookings": out, "next_before": next})
 }
 
 func (h bookingHandler) repeat(c echo.Context) error {

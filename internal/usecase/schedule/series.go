@@ -117,28 +117,9 @@ func (s *Service) Skip(ctx context.Context, userID, seriesID, occurrence string,
 	if err != nil {
 		return err
 	}
-	day, err := time.Parse("2006-01-02", occurrence)
-	if err != nil {
-		return &membership.AccessError{Code: membership.CodeValidation, Message: "check the hours"}
-	}
-	rows, err := s.Schedule.SeriesBookings(ctx, scope.FitnessCenterID, seriesID)
+	target, err := s.occurrence(ctx, scope.FitnessCenterID, seriesID, occurrence)
 	if err != nil {
 		return err
-	}
-	zone, _ := s.Schedule.CenterZone(ctx, scope.FitnessCenterID)
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		loc = time.UTC
-	}
-	var target *port.Booking
-	for i := range rows {
-		local := rows[i].StartsAt.In(loc)
-		if local.Year() == day.Year() && local.Month() == day.Month() && local.Day() == day.Day() {
-			target = &rows[i]
-		}
-	}
-	if target == nil {
-		return user.ErrNotFound
 	}
 	if err := s.Schedule.SetBookingStatus(ctx, scope.FitnessCenterID, target.ID, string(schedule.StatusCancelled)); err != nil {
 		return err
@@ -155,20 +136,34 @@ func (s *Service) Move(ctx context.Context, userID, seriesID, occurrence string,
 	if !end.After(start) {
 		return &membership.AccessError{Code: membership.CodeValidation, Message: "check the hours"}
 	}
-	day, err := time.Parse("2006-01-02", occurrence)
-	if err != nil {
-		return &membership.AccessError{Code: membership.CodeValidation, Message: "check the hours"}
-	}
-	rows, err := s.Schedule.SeriesBookings(ctx, scope.FitnessCenterID, seriesID)
+	target, err := s.occurrence(ctx, scope.FitnessCenterID, seriesID, occurrence)
 	if err != nil {
 		return err
 	}
+	return s.Schedule.MoveBooking(ctx, scope.FitnessCenterID, target.ID, start.UTC(), end.UTC())
+}
+
+// occurrence finds the booking of a fixed week on one date. The date is the
+// calendar day at the center, the one the client reads on the screen.
+func (s *Service) occurrence(ctx context.Context, centerID, seriesID, day string) (port.Booking, error) {
+	if _, err := time.Parse(time.DateOnly, day); err != nil {
+		return port.Booking{}, &membership.AccessError{Code: membership.CodeValidation, Message: "check the hours"}
+	}
+	rows, err := s.Schedule.SeriesBookings(ctx, centerID, seriesID)
+	if err != nil {
+		return port.Booking{}, err
+	}
+	zone, err := s.Schedule.CenterZone(ctx, centerID)
+	if err != nil {
+		return port.Booking{}, err
+	}
+	loc := schedule.Zone(zone)
 	for _, row := range rows {
-		if row.StartsAt.UTC().Format("2006-01-02") == day.Format("2006-01-02") {
-			return s.Schedule.MoveBooking(ctx, scope.FitnessCenterID, row.ID, start.UTC(), end.UTC())
+		if schedule.LocalDay(row.StartsAt, loc) == day {
+			return row, nil
 		}
 	}
-	return user.ErrNotFound
+	return port.Booking{}, user.ErrNotFound
 }
 
 func (s *Service) clientSeries(ctx context.Context, userID, seriesID string, headers membership.Headers) (membership.Scope, error) {
