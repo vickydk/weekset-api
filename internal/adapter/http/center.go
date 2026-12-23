@@ -329,10 +329,12 @@ func writeCenterError(c echo.Context, err error) error {
 		apierror.Write(c.Response(), http.StatusConflict, "client_account_only", err.Error())
 	case errors.Is(err, membership.ErrAlreadyInCenter):
 		apierror.Write(c.Response(), http.StatusConflict, "already_in_center", err.Error())
-	case err.Error() == "manager already belongs to a center" || err.Error() == "account is not waiting as a manager" ||
-		errors.Is(err, membership.ErrTrainerHasBranch) ||
-		errors.Is(err, membership.ErrManagerHasCenter) || errors.Is(err, peopleuc.ErrNotWaitingTrainer) ||
+	case err.Error() == "account is not waiting as a manager" || errors.Is(err, peopleuc.ErrNotWaitingTrainer) ||
 		errors.Is(err, peopleuc.ErrNotWaitingClient):
+		apierror.Write(c.Response(), http.StatusConflict, "account_not_waiting", err.Error())
+	case err.Error() == "manager already belongs to a center" ||
+		errors.Is(err, membership.ErrTrainerHasBranch) ||
+		errors.Is(err, membership.ErrManagerHasCenter):
 		apierror.Write(c.Response(), http.StatusConflict, "conflict", err.Error())
 	default:
 		apierror.Write(c.Response(), http.StatusBadRequest, "validation_error", "check the center details")

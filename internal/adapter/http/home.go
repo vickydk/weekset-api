@@ -121,7 +121,7 @@ func branchJSON(rows []homeuc.BranchLoad) []map[string]any {
 	for _, row := range rows {
 		out = append(out, map[string]any{
 			"name": row.Name, "sessions_today": row.SessionsToday,
-			"requests_waiting": row.RequestsWaiting, "clients_without_pt": row.ClientsWithoutPT,
+			"has_manager": row.HasManager, "requests_waiting": row.RequestsWaiting, "clients_without_pt": row.ClientsWithoutPT,
 		})
 	}
 	return out

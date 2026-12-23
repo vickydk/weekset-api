@@ -166,6 +166,43 @@ func TestTheTrainerSeesRequestsForAnyDayAhead(t *testing.T) {
 	assert.Nil(t, own.Requests)
 }
 
+func TestTheCenterSeesHowBusyEachBranchIs(t *testing.T) {
+	ctx := context.Background()
+	svc, centers := newHome()
+	store := svc.Users.(*memory.Store)
+	svc.Schedule = store
+	noon := time.Date(2026, 11, 23, 5, 0, 0, 0, time.UTC)
+	svc.Now = func() time.Time { return noon }
+	session, err := centers.Open(ctx, centeruc.OpenInput{
+		Email: "ada@weekset.test", Password: "long-enough", DisplayName: "Ada",
+		CenterName: "Harbor", BranchName: "Downtown", Timezone: "Asia/Jakarta",
+	})
+	require.NoError(t, err)
+	member := session.Profile.Memberships[0]
+	branches, err := store.ListBranches(ctx, member.FitnessCenterID)
+	require.NoError(t, err)
+	put := func(id, series, status string, start time.Time) {
+		require.NoError(t, store.InsertBooking(ctx, port.Booking{
+			ID: id, SeriesID: series, FitnessCenterID: member.FitnessCenterID, BranchID: branches[0].ID,
+			TrainerUserID: "pt-" + id, ClientUserID: "maya", StartsAt: start, EndsAt: start.Add(time.Hour), Status: status,
+		}))
+	}
+	put("sure", "", "confirmed", noon.Add(time.Hour))
+	put("over", "", "completed", noon.Add(-2*time.Hour))
+	put("off", "", "cancelled", noon.Add(2*time.Hour))
+	put("ask", "", "requested", noon.Add(3*time.Hour))
+	put("week-1", "week", "requested", noon.AddDate(0, 0, 3))
+	put("week-2", "week", "requested", noon.AddDate(0, 0, 10))
+
+	card, err := svc.Home(ctx, session.Profile.ID, membership.Headers{})
+	require.NoError(t, err)
+	require.Len(t, card.Branches, 1)
+	assert.Equal(t, 2, card.Branches[0].SessionsToday)
+	assert.Equal(t, 2, card.Branches[0].RequestsWaiting, "a fixed week is one request")
+	require.NotEmpty(t, card.Sessions)
+	assert.Equal(t, "Downtown", card.Sessions[0].BranchName)
+}
+
 func newHome() (*Service, *centeruc.Service) {
 	store := memory.NewStore()
 	hasher := password.Hasher{Time: 1, Memory: 8 * 1024, Threads: 1, KeyLen: 16}
